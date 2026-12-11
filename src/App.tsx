@@ -11,6 +11,7 @@ const Painel = lazy(() => import('./pages/Painel'))
 const Comecar = lazy(() => import('./pages/Comecar'))
 const Privacidade = lazy(() => import('./pages/Privacidade'))
 const Termos = lazy(() => import('./pages/Termos'))
+const Natal = lazy(() => import('./pages/Natal'))
 
 /**
  * Telas do site: início, criar conta, entrar, começar, painel e política de privacidade.
@@ -34,6 +35,8 @@ export default function App() {
         <Route path="/app/comecar" element={<Comecar />} />
         <Route path="/privacidade" element={<Privacidade />} />
         <Route path="/termos" element={<Termos />} />
+        {/* Vitrine de Natal: pública, sem cadastro (link da bio de 12 a 24/12) */}
+        <Route path="/natal" element={<Natal />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>

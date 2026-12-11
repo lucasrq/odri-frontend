@@ -1165,6 +1165,24 @@ button.regua-rotulo.toque:active { transform: translateX(-50%) scale(0.94); }
 }
 @media (prefers-reduced-motion: reduce) { .vitrine-bf { animation: none; } }
 
+/* Vitrine de Natal (/natal): página pública, usa o cartão da vitrine da Black Friday */
+.natal { padding-top: 24px; padding-bottom: 72px; display: flex; flex-direction: column; gap: 20px; }
+.natal-vitrine { max-width: none; }
+.natal-titulo {
+  font-family: var(--fonte-destaque); font-size: 26px; line-height: 1.12; font-weight: 800; letter-spacing: -0.03em;
+  padding: 0 4px; margin-top: 10px; text-wrap: balance;
+}
+.natal-faixa { margin-top: 12px; }
+.natal-faixa h2 { font-size: 13px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #E0A04A; padding: 0 4px 8px; }
+.natal-chamada { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; padding: 8px 4px; }
+.natal-chamada h2 { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; text-wrap: balance; }
+.natal-chamada p { color: var(--texto-2); max-width: 52ch; }
+@media (min-width: 960px) {
+  .natal { padding-top: 48px; }
+  .natal-titulo { font-size: 36px; }
+  .natal-vitrine { max-width: none; }
+}
+
 .loja-todos { display: flex; flex-direction: column; }
 .loja-familia { display: inline-flex; align-items: center; gap: 5px; }
 .loja-familia::before { content: ""; width: 7px; height: 7px; border-radius: 99px; background: var(--tinte); }
