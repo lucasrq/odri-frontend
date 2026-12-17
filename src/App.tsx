@@ -12,6 +12,7 @@ const Comecar = lazy(() => import('./pages/Comecar'))
 const Privacidade = lazy(() => import('./pages/Privacidade'))
 const Termos = lazy(() => import('./pages/Termos'))
 const Natal = lazy(() => import('./pages/Natal'))
+const Convite = lazy(() => import('./pages/Convite'))
 
 /**
  * Telas do site: início, criar conta, entrar, começar, painel e política de privacidade.
@@ -30,7 +31,11 @@ export default function App() {
         <Route path="/app/colecao" element={<Painel tela="colecao" />} />
         <Route path="/app/loja" element={<Painel tela="loja" />} />
         <Route path="/app/loja/:tipo" element={<Painel tela="loja" />} />
+        <Route path="/app/amigos" element={<Painel tela="amigos" />} />
+        <Route path="/app/amigos/:amigoId" element={<Painel tela="amigos" />} />
         <Route path="/app/conta" element={<Painel tela="conta" />} />
+        {/* Link de convite de amigo: guarda o código e manda pro app (ou pra criar conta) */}
+        <Route path="/convite/:codigo" element={<Convite />} />
         <Route path="/app/admin" element={<Painel tela="admin" />} />
         <Route path="/app/comecar" element={<Comecar />} />
         <Route path="/privacidade" element={<Privacidade />} />

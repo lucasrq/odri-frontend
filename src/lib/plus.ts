@@ -13,7 +13,7 @@ export function escolherOcasiao(ocasiaoId: number | null) {
   return api<Cliente>('/clientes/eu/ocasiao', { method: 'PUT', body: JSON.stringify({ ocasiaoId }) })
 }
 
-/** Começa os 14 dias grátis do Plus (uma vez por conta, sem cartão). */
+/** Começa os 3 dias grátis do Plus (uma vez por conta, sem cartão). */
 export function comecarTestePlus() {
   return api<Cliente>('/clientes/eu/teste-plus', { method: 'POST' })
 }

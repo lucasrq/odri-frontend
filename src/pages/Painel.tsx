@@ -21,6 +21,8 @@ import PagarPix from '../components/PagarPix'
 import AdesivoStory from '../components/AdesivoStory'
 import AdesivoDia from '../components/AdesivoDia'
 import AdminPerfumes from '../components/AdminPerfumes'
+import Amigos, { FotoPerfil, IconeAmigos } from '../components/Amigos'
+import { conviteGuardado } from '../lib/amigos'
 import VitrineBlackFriday, { vitrineNoAr } from '../components/VitrineBlackFriday'
 import ReguaDia, { POS_PERIODO } from '../components/ReguaDia'
 import IconeOcasiao, { COR_OCASIAO } from '../components/IconeOcasiao'
@@ -33,7 +35,7 @@ import {
   minhaAssinatura, Ocasiao,
 } from '../lib/plus'
 
-type Tela = 'hoje' | 'colecao' | 'loja' | 'conta' | 'admin'
+type Tela = 'hoje' | 'colecao' | 'loja' | 'amigos' | 'conta' | 'admin'
 type Estado = 'carregando' | 'pronto' | 'semLocal' | 'erro'
 
 const LIMITE_GRATIS = 6
@@ -85,12 +87,14 @@ export default function Painel({ tela }: { tela: Tela }) {
           if (colecao.length === 0) return navegar('/app/comecar', { replace: true })
           marcarComecou(c.id)
         }
+        // Veio pelo link de convite de um amigo: abre a aba Amigos (ela aceita o convite)
+        if (conviteGuardado() && tela !== 'amigos') navegar('/app/amigos', { replace: true })
         await carregar(c)
       } catch {
         setEstado('erro')
       }
     })
-  }, [navegar, carregar])
+  }, [navegar, carregar]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const periodo = sugestao?.periodo ?? periodoAgora()
 
@@ -157,6 +161,7 @@ export default function Painel({ tela }: { tela: Tela }) {
           />
         )}
 
+        {tela === 'amigos' && <Amigos cliente={cliente} aoMudarCliente={setCliente} />}
         {tela === 'conta' && <Conta cliente={cliente} aoMudarCliente={setCliente} aoVerPlus={() => setVerPlus(true)} />}
         {tela === 'admin' && <AdminPerfumes />}
 
@@ -219,7 +224,7 @@ function Topo({ cliente, aoVerPlus }: { cliente: Cliente | null; aoVerPlus: () =
             type="button" className="painel-foto" onClick={() => setMenu(!menu)}
             aria-label="Sua conta" aria-haspopup="menu" aria-expanded={menu}
           >
-            {cliente ? primeiroNome(cliente.nome).charAt(0).toUpperCase() : ''}
+            {cliente ? <FotoPerfil nome={primeiroNome(cliente.nome)} url={cliente.fotoUrl} /> : ''}
           </button>
 
           {menu && (
@@ -229,6 +234,7 @@ function Topo({ cliente, aoVerPlus }: { cliente: Cliente | null; aoVerPlus: () =
                 <span>{cliente?.plus ? 'Plano Plus' : 'Plano grátis'}</span>
               </div>
               <Link role="menuitem" to="/app/conta">Minha conta</Link>
+              <Link role="menuitem" to="/app/amigos">Amigos e foto de perfil</Link>
               <Link role="menuitem" to="/app/comecar">Cidade: {cliente?.cidade ?? 'automática'}</Link>
               {admin && <Link role="menuitem" to="/app/admin">Admin</Link>}
               <button type="button" role="menuitem" className="destaque-texto" onClick={() => { setMenu(false); aoVerPlus() }}>
@@ -254,6 +260,9 @@ function ItensMenu() {
       </NavLink>
       <NavLink to="/app/loja" className="painel-item-menu">
         <IconeSacola />Loja
+      </NavLink>
+      <NavLink to="/app/amigos" className="painel-item-menu">
+        <IconeAmigos />Amigos
       </NavLink>
     </>
   )
@@ -1849,7 +1858,7 @@ function JanelaPlus({ cliente, aoFechar, aoMudarCliente }: {
       {comecou ? (
         <div className="plus-pronto">
           <span className="plus-pronto-check" aria-hidden="true"><Check tamanho={30} /></span>
-          <p className="plus-pronto-titulo">Seus 14 dias grátis começaram</p>
+          <p className="plus-pronto-titulo">Seus 3 dias grátis começaram</p>
           <p className="texto-2">
             Vale até <strong>{cliente?.plusAte ? diaMes(cliente.plusAte) : '…'}</strong>. Não pedimos cartão:
             quando acabar, você escolhe se quer assinar.
@@ -1920,7 +1929,7 @@ function JanelaPlus({ cliente, aoFechar, aoMudarCliente }: {
                 <div className="plus-teste">
                   <span>Quer conhecer antes?</span>
                   <button type="button" className="plus-teste-botao" disabled={comecando} onClick={testar}>
-                    {comecando ? 'Liberando…' : 'Testar 14 dias grátis, sem cartão'}
+                    {comecando ? 'Liberando…' : 'Testar 3 dias grátis, sem cartão'}
                   </button>
                 </div>
               )}

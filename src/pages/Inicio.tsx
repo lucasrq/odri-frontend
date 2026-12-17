@@ -250,7 +250,7 @@ export default function Inicio() {
                 : <Link to="/criar-conta" className="botao botao-escuro botao-largo">Começar grátis</Link>}
             </div>
             <div className="plano revela">
-              <div className="plano-topo"><h3>odri Plus</h3><span className="selo selo-destaque">14 dias grátis</span></div>
+              <div className="plano-topo"><h3>odri Plus</h3><span className="selo selo-destaque">3 dias grátis</span></div>
               <p className="preco">R$ 9,90<span className="preco-detalhe">/mês ou R$ 59,90/ano</span></p>
               <ul className="lista-check">
                 <li><Check tamanho={22} />Sugestão pela ocasião: escolha onde vai e a odri ajusta</li>
@@ -260,7 +260,7 @@ export default function Inicio() {
               <ul className="ocasioes" aria-label="Ocasiões do Plus">
                 {OCASIOES.map((o) => <li key={o}><Cadeado />{o}</li>)}
               </ul>
-              <p className="nota">Teste 14 dias sem cartão. Em breve: aviso de manhã no celular.</p>
+              <p className="nota">Teste 3 dias sem cartão. Em breve: aviso de manhã no celular.</p>
               {logado
                 ? <Link to="/app" className="botao botao-destaque botao-largo">Testar no app</Link>
                 : <Link to="/criar-conta" className="botao botao-destaque botao-largo">Criar conta e testar</Link>}
