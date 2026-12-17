@@ -21,7 +21,7 @@ import PagarPix from '../components/PagarPix'
 import AdesivoStory from '../components/AdesivoStory'
 import AdesivoDia from '../components/AdesivoDia'
 import AdminPerfumes from '../components/AdminPerfumes'
-import Amigos, { FotoPerfil, IconeAmigos } from '../components/Amigos'
+import Amigos, { FotoConta, FotoPerfil, IconeAmigos } from '../components/Amigos'
 import { conviteGuardado } from '../lib/amigos'
 import VitrineBlackFriday, { vitrineNoAr } from '../components/VitrineBlackFriday'
 import ReguaDia, { POS_PERIODO } from '../components/ReguaDia'
@@ -161,7 +161,7 @@ export default function Painel({ tela }: { tela: Tela }) {
           />
         )}
 
-        {tela === 'amigos' && <Amigos cliente={cliente} aoMudarCliente={setCliente} />}
+        {tela === 'amigos' && <Amigos cliente={cliente} />}
         {tela === 'conta' && <Conta cliente={cliente} aoMudarCliente={setCliente} aoVerPlus={() => setVerPlus(true)} />}
         {tela === 'admin' && <AdminPerfumes />}
 
@@ -234,7 +234,6 @@ function Topo({ cliente, aoVerPlus }: { cliente: Cliente | null; aoVerPlus: () =
                 <span>{cliente?.plus ? 'Plano Plus' : 'Plano grátis'}</span>
               </div>
               <Link role="menuitem" to="/app/conta">Minha conta</Link>
-              <Link role="menuitem" to="/app/amigos">Amigos e foto de perfil</Link>
               <Link role="menuitem" to="/app/comecar">Cidade: {cliente?.cidade ?? 'automática'}</Link>
               {admin && <Link role="menuitem" to="/app/admin">Admin</Link>}
               <button type="button" role="menuitem" className="destaque-texto" onClick={() => { setMenu(false); aoVerPlus() }}>
@@ -1577,6 +1576,13 @@ function Conta({ cliente, aoMudarCliente, aoVerPlus }: {
   return (
     <section className="painel-pagina conta-pagina" aria-labelledby="titulo-conta">
       <h2 id="titulo-conta" className="painel-titulo-pagina">Minha conta</h2>
+
+      <div>
+        <h3 className="grupo-titulo">Perfil</h3>
+        <div className="grupo">
+          <FotoConta cliente={cliente} aoMudarCliente={aoMudarCliente} />
+        </div>
+      </div>
 
       <div>
         <h3 className="grupo-titulo">Seu plano</h3>

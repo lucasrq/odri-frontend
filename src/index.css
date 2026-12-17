@@ -1685,3 +1685,5 @@ button.regua-rotulo.toque:active { transform: translateX(-50%) scale(0.94); }
 .amigos-desejos-amigo .amigos-perfumes li { background: var(--superficie); color: var(--texto); }
 .amigos-desfazer { margin-top: 20px; }
 .link-texto { border: 0; background: none; padding: 0; cursor: pointer; font: inherit; font-size: 14px; color: var(--destaque-texto); text-decoration: underline; text-underline-offset: 3px; }
+.conta-foto { gap: 14px; }
+.conta-foto-acoes { display: flex; gap: 14px; margin-left: auto; }

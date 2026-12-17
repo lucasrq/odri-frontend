@@ -30,23 +30,18 @@ export function IconeAmigos({ tamanho = 22 }: { tamanho?: number }) {
 }
 
 /** Aba Amigos (/app/amigos) e perfil de um amigo (/app/amigos/:amigoId). */
-export default function Amigos({ cliente, aoMudarCliente }: {
-  cliente: Cliente | null
-  aoMudarCliente: (c: Cliente) => void
-}) {
+export default function Amigos({ cliente }: { cliente: Cliente | null }) {
   const { amigoId } = useParams()
   if (amigoId) return <PerfilDoAmigo id={amigoId} />
-  return <MeusAmigos cliente={cliente} aoMudarCliente={aoMudarCliente} />
+  return <MeusAmigos cliente={cliente} />
 }
 
-function MeusAmigos({ cliente, aoMudarCliente }: { cliente: Cliente | null; aoMudarCliente: (c: Cliente) => void }) {
+function MeusAmigos({ cliente }: { cliente: Cliente | null }) {
   const [amigos, setAmigos] = useState<Amigo[] | null>(null)
   const [desejos, setDesejos] = useState<ItemColecao[]>([])
   const [codigo, setCodigo] = useState('')
   const [recado, setRecado] = useState('')
   const [copiado, setCopiado] = useState(false)
-  const [subindo, setSubindo] = useState(false)
-  const arquivo = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (!cliente) return
@@ -80,27 +75,6 @@ function MeusAmigos({ cliente, aoMudarCliente }: { cliente: Cliente | null; aoMu
     setTimeout(() => setCopiado(false), 2500)
   }
 
-  async function escolherFoto(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0]
-    e.target.value = ''
-    if (!f || !cliente) return
-    if (!f.type.startsWith('image/')) return setRecado('Escolha uma imagem.')
-    setSubindo(true)
-    setRecado('')
-    try {
-      aoMudarCliente(await trocarFoto(cliente, f))
-    } catch {
-      setRecado('Não deu pra trocar a foto agora. Tente de novo.')
-    } finally {
-      setSubindo(false)
-    }
-  }
-
-  async function semFoto() {
-    if (!cliente) return
-    try { aoMudarCliente(await tirarFoto(cliente)) } catch { setRecado('Não deu pra tirar a foto agora.') }
-  }
-
   async function removerDesejo(id: number) {
     setDesejos((d) => d.filter((x) => x.id !== id))
     tirarDesejo(id).catch(() => listarDesejos().then(setDesejos))
@@ -110,19 +84,6 @@ function MeusAmigos({ cliente, aoMudarCliente }: { cliente: Cliente | null; aoMu
 
   return (
     <section className="amigos">
-      <div className="amigos-eu">
-        <button type="button" className="amigos-foto-botao" onClick={() => arquivo.current?.click()}
-          aria-label="Trocar foto de perfil" disabled={subindo}>
-          <FotoPerfil nome={cliente.nome} url={cliente.fotoUrl} tamanho={84} />
-          <span className="amigos-foto-trocar">{subindo ? '…' : 'Trocar'}</span>
-        </button>
-        <input ref={arquivo} type="file" accept="image/*" hidden onChange={escolherFoto} />
-        <div>
-          <strong className="amigos-nome">{cliente.nome}</strong>
-          {cliente.fotoUrl && <button type="button" className="link-texto" onClick={semFoto}>Tirar foto</button>}
-        </div>
-      </div>
-
       <div className="amigos-convite">
         <div>
           <h2>Chama seus amigos</h2>
@@ -241,5 +202,52 @@ function ListaPerfumes({ itens }: { itens: ItemColecao[] }) {
         <li key={p.id}><span><strong>{p.nome}</strong> <span className="apagado">{p.marca}</span></span></li>
       ))}
     </ul>
+  )
+}
+
+/** Linha "Foto de perfil" da tela Minha conta. */
+export function FotoConta({ cliente, aoMudarCliente }: { cliente: Cliente | null; aoMudarCliente: (c: Cliente) => void }) {
+  const [subindo, setSubindo] = useState(false)
+  const [erro, setErro] = useState('')
+  const arquivo = useRef<HTMLInputElement>(null)
+
+  async function escolher(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f || !cliente) return
+    if (!f.type.startsWith('image/')) return setErro('Escolha uma imagem.')
+    setSubindo(true)
+    setErro('')
+    try {
+      aoMudarCliente(await trocarFoto(cliente, f))
+    } catch {
+      setErro('Não deu pra trocar a foto agora. Tente de novo.')
+    } finally {
+      setSubindo(false)
+    }
+  }
+
+  async function tirar() {
+    if (!cliente) return
+    try { aoMudarCliente(await tirarFoto(cliente)) } catch { setErro('Não deu pra tirar a foto agora.') }
+  }
+
+  if (!cliente) return null
+  return (
+    <div className="grupo-linha conta-linha-simples conta-foto">
+      <FotoPerfil nome={cliente.nome} url={cliente.fotoUrl} tamanho={56} />
+      <span className="grupo-texto">
+        <small>Foto de perfil</small>
+        <strong>{subindo ? 'Enviando…' : cliente.fotoUrl ? 'Seus amigos veem essa foto' : 'Sem foto'}</strong>
+        {erro && <small role="alert">{erro}</small>}
+      </span>
+      <input ref={arquivo} type="file" accept="image/*" hidden onChange={escolher} />
+      <span className="conta-foto-acoes">
+        {cliente.fotoUrl && !subindo && <button type="button" className="grupo-acao botao-texto" onClick={tirar}>Tirar</button>}
+        <button type="button" className="grupo-acao botao-texto" onClick={() => arquivo.current?.click()} disabled={subindo}>
+          {cliente.fotoUrl ? 'Trocar' : 'Escolher'}
+        </button>
+      </span>
+    </div>
   )
 }
