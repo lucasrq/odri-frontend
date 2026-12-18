@@ -24,15 +24,13 @@ type Props = {
   /** chamado depois que o perfume entra na coleção */
   aoAdicionar: (item: ItemColecao) => void
   placeholder?: string
-  /** Onde o perfume entra. Padrão: coleção. A lista de desejos passa a dela. */
-  adicionarEm?: (perfumeId: number) => Promise<ItemColecao>
 }
 
 /**
  * Busca de perfume + adicionar na coleção.
  * Busca enquanto digita; se não achar, deixa cadastrar um novo (fica "em análise").
  */
-export default function BuscaPerfume({ naColecao, aoAdicionar, placeholder, adicionarEm = adicionarNaColecao }: Props) {
+export default function BuscaPerfume({ naColecao, aoAdicionar, placeholder }: Props) {
   const [busca, setBusca] = useState('')
   const [resultados, setResultados] = useState<PerfumeResumo[]>([])
   const [buscando, setBuscando] = useState(false)
@@ -65,7 +63,7 @@ export default function BuscaPerfume({ naColecao, aoAdicionar, placeholder, adic
   async function adicionar(id: number) {
     setErro('')
     try {
-      aoAdicionar(await adicionarEm(id))
+      aoAdicionar(await adicionarNaColecao(id))
       return true
     } catch (e) {
       if (e instanceof ErroApi && e.status === 409) return true // já estava

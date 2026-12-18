@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { Cliente } from '../lib/cadastro'
-import type { ItemColecao } from '../lib/colecao'
 import {
-  aceitarConvite, Amigo, conviteGuardado, desfazerAmizade, desejar, esquecerConvite, linkConvite, listarAmigos,
-  listarDesejos, meuCodigo, mensagemAmigos, PerfilAmigo, tirarDesejo, tirarFoto, trocarFoto, verAmigo,
+  aceitarConvite, Amigo, conviteGuardado, desfazerAmizade, esquecerConvite, linkConvite, listarAmigos,
+  meuCodigo, mensagemAmigos, PerfilAmigo, tirarFoto, trocarFoto, verAmigo,
 } from '../lib/amigos'
-import BuscaPerfume from './BuscaPerfume'
-import { Check, Fechar } from './Icones'
+import { NOME_FAMILIA, NOME_INTENSIDADE } from '../lib/painel'
+import Frasco from './Frasco'
+import { Check, Seta } from './Icones'
 
 /** Foto redonda; sem foto, mostra a inicial do nome. */
 export function FotoPerfil({ nome, url, tamanho = 44 }: { nome: string; url?: string | null; tamanho?: number }) {
@@ -29,7 +29,7 @@ export function IconeAmigos({ tamanho = 22 }: { tamanho?: number }) {
   )
 }
 
-/** Aba Amigos (/app/amigos) e perfil de um amigo (/app/amigos/:amigoId). */
+/** Aba Amigos (/app/amigos) e coleção de um amigo (/app/amigos/:amigoId). */
 export default function Amigos({ cliente }: { cliente: Cliente | null }) {
   const { amigoId } = useParams()
   if (amigoId) return <PerfilDoAmigo id={amigoId} />
@@ -38,7 +38,6 @@ export default function Amigos({ cliente }: { cliente: Cliente | null }) {
 
 function MeusAmigos({ cliente }: { cliente: Cliente | null }) {
   const [amigos, setAmigos] = useState<Amigo[] | null>(null)
-  const [desejos, setDesejos] = useState<ItemColecao[]>([])
   const [codigo, setCodigo] = useState('')
   const [recado, setRecado] = useState('')
   const [copiado, setCopiado] = useState(false)
@@ -52,91 +51,72 @@ function MeusAmigos({ cliente }: { cliente: Cliente | null }) {
         esquecerConvite()
         try {
           const novo = await aceitarConvite(convite)
-          setRecado(`Pronto! Você e ${novo.nome.split(' ')[0]} agora são amigos na odri.`)
+          setRecado(`Você e ${novo.nome.split(' ')[0]} agora são amigos.`)
         } catch (e) {
           setRecado(mensagemAmigos(e))
         }
       }
-      const [lista, meus, cod] = await Promise.all([listarAmigos(), listarDesejos(), meuCodigo()])
+      const [lista, cod] = await Promise.all([listarAmigos(), meuCodigo()])
       setAmigos(lista)
-      setDesejos(meus)
       setCodigo(cod.codigo)
     })().catch((e) => { setRecado(mensagemAmigos(e)); setAmigos([]) })
   }, [cliente?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function convidar() {
     const link = linkConvite(codigo)
-    const texto = 'Me adiciona na odri pra ver meus perfumes e o que eu quero ganhar 🎁'
+    const texto = 'Me adiciona na odri pra ver minha coleção de perfumes'
     if (navigator.share) {
       try { await navigator.share({ title: 'odri', text: texto, url: link }); return } catch { /* cancelou */ }
     }
-    await navigator.clipboard.writeText(`${texto} ${link}`)
+    await navigator.clipboard.writeText(`${texto}: ${link}`)
     setCopiado(true)
     setTimeout(() => setCopiado(false), 2500)
-  }
-
-  async function removerDesejo(id: number) {
-    setDesejos((d) => d.filter((x) => x.id !== id))
-    tirarDesejo(id).catch(() => listarDesejos().then(setDesejos))
   }
 
   if (!cliente) return null
 
   return (
-    <section className="amigos">
+    <section className="painel-pagina amigos" aria-labelledby="titulo-amigos">
+      <h2 id="titulo-amigos" className="painel-titulo-pagina">Amigos</h2>
+
       <div className="amigos-convite">
-        <div>
-          <h2>Chama seus amigos</h2>
-          <p className="apagado">Quem abrir o seu link vira seu amigo na odri. Vocês veem os perfumes e a lista de desejos um do outro.</p>
+        <span className="amigos-convite-icone"><IconeAmigos tamanho={26} /></span>
+        <div className="amigos-convite-texto">
+          <strong>Veja o que seus amigos usam</strong>
+          <span>Mande seu link. Quem abrir vira seu amigo e vocês veem a coleção um do outro.</span>
         </div>
         <button type="button" className="botao botao-destaque" onClick={convidar} disabled={!codigo}>
-          {copiado ? <><Check /> Link copiado</> : 'Mandar convite'}
+          {copiado ? <><Check /> Link copiado</> : 'Convidar'}
         </button>
       </div>
 
       {recado && <p className="amigos-recado" role="status">{recado}</p>}
 
-      <h2 className="amigos-titulo">Amigos {amigos && amigos.length > 0 && <span className="apagado">· {amigos.length}</span>}</h2>
-      {amigos === null ? (
-        <p className="apagado">Carregando…</p>
-      ) : amigos.length === 0 ? (
-        <p className="apagado">Ainda ninguém por aqui. Manda o convite pra quem te deve um perfume 😉</p>
-      ) : (
-        <ul className="amigos-lista">
-          {amigos.map((a) => (
-            <li key={a.id}>
-              <Link to={`/app/amigos/${a.id}`} className="amigos-item">
-                <FotoPerfil nome={a.nome} url={a.fotoUrl} />
-                <span>
+      <div>
+        <h3 className="grupo-titulo">Seus amigos{amigos && amigos.length > 0 ? ` · ${amigos.length}` : ''}</h3>
+        {amigos === null ? (
+          <div className="grupo"><div className="grupo-linha amigos-carregando" /></div>
+        ) : amigos.length === 0 ? (
+          <div className="amigos-vazio">
+            <IconeAmigos tamanho={34} />
+            <strong>Nenhum amigo ainda</strong>
+            <span className="apagado">Quando alguém abrir o seu link, aparece aqui.</span>
+          </div>
+        ) : (
+          <div className="grupo">
+            {amigos.map((a) => (
+              <Link key={a.id} to={`/app/amigos/${a.id}`} className="grupo-linha amigos-linha">
+                <FotoPerfil nome={a.nome} url={a.fotoUrl} tamanho={40} />
+                <span className="grupo-texto">
                   <strong>{a.nome}</strong>
-                  <span className="apagado">{a.perfumes} {a.perfumes === 1 ? 'perfume' : 'perfumes'}</span>
+                  <small>{a.perfumes} {a.perfumes === 1 ? 'perfume' : 'perfumes'} na coleção</small>
                 </span>
+                <span className="amigos-seta" aria-hidden="true"><Seta tamanho={18} /></span>
               </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <h2 className="amigos-titulo">Minha lista de desejos</h2>
-      <p className="apagado">Os perfumes que você quer ganhar. Seus amigos veem essa lista.</p>
-      <BuscaPerfume
-        naColecao={desejos.map((d) => d.id)}
-        aoAdicionar={(item) => setDesejos((d) => (d.some((x) => x.id === item.id) ? d : [...d, item]))}
-        adicionarEm={desejar}
-        placeholder="Qual perfume você quer ganhar?"
-      />
-      {desejos.length > 0 && (
-        <ul className="amigos-perfumes">
-          {desejos.map((d) => (
-            <li key={d.id}>
-              <span><strong>{d.nome}</strong> <span className="apagado">{d.marca}</span></span>
-              <button type="button" className="amigos-tirar" onClick={() => removerDesejo(d.id)} aria-label={`Tirar ${d.nome} da lista`}>
-                <Fechar tamanho={14} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+            ))}
+          </div>
+        )}
+      </div>
     </section>
   )
 }
@@ -156,29 +136,50 @@ function PerfilDoAmigo({ id }: { id: string }) {
     navegar('/app/amigos', { replace: true })
   }
 
-  if (erro) return <section className="amigos"><p>{erro}</p><Link to="/app/amigos">Voltar</Link></section>
-  if (!perfil) return <section className="amigos"><p className="apagado">Carregando…</p></section>
+  if (erro) return <section className="painel-pagina amigos"><p>{erro}</p><Link to="/app/amigos" className="link-texto">Voltar</Link></section>
+  if (!perfil) return <section className="painel-pagina amigos"><p className="apagado">Carregando…</p></section>
 
   const primeiro = perfil.nome.split(' ')[0]
+  const qtd = perfil.colecao.length
   return (
-    <section className="amigos">
-      <Link to="/app/amigos" className="link-texto">← Amigos</Link>
-      <div className="amigos-eu">
-        <FotoPerfil nome={perfil.nome} url={perfil.fotoUrl} tamanho={84} />
-        <strong className="amigos-nome">{perfil.nome}</strong>
+    <section className="painel-pagina amigos" aria-labelledby="titulo-amigo">
+      <Link to="/app/amigos" className="amigos-voltar">← Amigos</Link>
+
+      <div className="amigos-cabeca">
+        <FotoPerfil nome={perfil.nome} url={perfil.fotoUrl} tamanho={72} />
+        <div>
+          <h2 id="titulo-amigo" className="painel-titulo-pagina">{perfil.nome}</h2>
+          <span className="apagado">{qtd} {qtd === 1 ? 'perfume' : 'perfumes'} na coleção</span>
+        </div>
       </div>
 
-      <div className="amigos-desejos-amigo">
-        <h2>🎁 {primeiro} quer ganhar</h2>
-        {perfil.desejos.length === 0
-          ? <p className="apagado">{primeiro} ainda não montou a lista de desejos.</p>
-          : <ListaPerfumes itens={perfil.desejos} />}
-      </div>
-
-      <h2 className="amigos-titulo">Perfumes de {primeiro} <span className="apagado">· {perfil.colecao.length}</span></h2>
-      {perfil.colecao.length === 0
-        ? <p className="apagado">Coleção vazia por enquanto.</p>
-        : <ListaPerfumes itens={perfil.colecao} />}
+      {qtd === 0 ? (
+        <div className="amigos-vazio">
+          <strong>Coleção vazia</strong>
+          <span className="apagado">{primeiro} ainda não adicionou perfumes.</span>
+        </div>
+      ) : (
+        <ul className="prateleira">
+          {perfil.colecao.map((p) => {
+            const detalhes = [
+              p.familia ? NOME_FAMILIA[p.familia as keyof typeof NOME_FAMILIA] : null,
+              p.intensidade ? NOME_INTENSIDADE[p.intensidade as keyof typeof NOME_INTENSIDADE] : null,
+            ].filter(Boolean).join(' · ')
+            return (
+              <li key={p.id} className="prateleira-item">
+                <div className={`prateleira-frasco fundo-${(p.familia ?? 'nenhuma').toLowerCase()}`}>
+                  <Frasco familia={p.familia} intensidade={p.intensidade} pendente={!p.familia} tamanho={58} />
+                </div>
+                <div className="prateleira-info">
+                  <strong>{p.nome}</strong>
+                  <span className="apagado">{p.marca}</span>
+                  {detalhes && <span className="prateleira-detalhe">{detalhes}</span>}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
 
       <div className="amigos-desfazer">
         {!confirmar
@@ -192,16 +193,6 @@ function PerfilDoAmigo({ id }: { id: string }) {
           )}
       </div>
     </section>
-  )
-}
-
-function ListaPerfumes({ itens }: { itens: ItemColecao[] }) {
-  return (
-    <ul className="amigos-perfumes">
-      {itens.map((p) => (
-        <li key={p.id}><span><strong>{p.nome}</strong> <span className="apagado">{p.marca}</span></span></li>
-      ))}
-    </ul>
   )
 }
 

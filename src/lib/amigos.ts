@@ -1,19 +1,13 @@
 import { api, ErroApi } from './api'
 import { supabase } from './supabase'
 import type { Cliente } from './cadastro'
-import type { ItemColecao } from './colecao'
+import type { PerfumeResumo } from './colecao'
 
 /** Um amigo na lista (AmigoDTO). */
 export type Amigo = { id: string; nome: string; fotoUrl: string | null; perfumes: number }
 
-/** Coleção e desejos de um amigo (PerfilAmigoDTO). */
-export type PerfilAmigo = {
-  id: string
-  nome: string
-  fotoUrl: string | null
-  colecao: ItemColecao[]
-  desejos: ItemColecao[]
-}
+/** Nome, foto e coleção de um amigo (PerfilAmigoDTO). */
+export type PerfilAmigo = { id: string; nome: string; fotoUrl: string | null; colecao: PerfumeResumo[] }
 
 export const listarAmigos = () => api<Amigo[]>('/amigos')
 export const meuCodigo = () => api<{ codigo: string }>('/amigos/codigo')
@@ -21,10 +15,6 @@ export const aceitarConvite = (codigo: string) =>
   api<Amigo>(`/amigos/convite/${encodeURIComponent(codigo)}`, { method: 'POST' })
 export const verAmigo = (id: string) => api<PerfilAmigo>(`/amigos/${id}`)
 export const desfazerAmizade = (id: string) => api<void>(`/amigos/${id}`, { method: 'DELETE' })
-
-export const listarDesejos = () => api<ItemColecao[]>('/desejos')
-export const desejar = (perfumeId: number) => api<ItemColecao>(`/desejos/${perfumeId}`, { method: 'POST' })
-export const tirarDesejo = (perfumeId: number) => api<void>(`/desejos/${perfumeId}`, { method: 'DELETE' })
 
 /** Link que a pessoa manda pros amigos. */
 export const linkConvite = (codigo: string) => `${window.location.origin}/convite/${codigo}`
