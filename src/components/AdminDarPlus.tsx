@@ -1,6 +1,6 @@
 import { FormEvent, useState } from 'react'
 import { ErroApi } from '../lib/api'
-import { buscarClienteAdmin, ClienteAdmin, darPlusAdmin } from '../lib/admin'
+import { buscarClienteAdmin, ClienteAdmin, darPlusAdmin, verificarAdmin } from '../lib/admin'
 import { diaMes } from '../lib/plus'
 
 const OPCOES: [number, string][] = [[7, '7 dias'], [30, '30 dias'], [90, '90 dias']]
@@ -59,6 +59,21 @@ export default function AdminDarPlus() {
     }
   }
 
+  async function verificar() {
+    if (!cliente) return
+    setSalvando(true)
+    setRecado(null)
+    try {
+      const novo = await verificarAdmin(cliente.id, !cliente.verificado)
+      setCliente(novo)
+      setRecado({ tipo: 'ok', texto: novo.verificado ? `${primeiro(novo.nome)} agora tem o selo de verificado.` : 'Selo tirado.' })
+    } catch {
+      setRecado({ tipo: 'erro', texto: 'Não deu para salvar agora. Tente de novo.' })
+    } finally {
+      setSalvando(false)
+    }
+  }
+
   return (
     <div className="admin-dar-plus">
       <p className="painel-dica">
@@ -83,7 +98,7 @@ export default function AdminDarPlus() {
         <div className="admin-plus-cartao">
           <div className="admin-plus-quem">
             <strong>{cliente.nome}</strong>
-            <span className="apagado">{cliente.email}</span>
+            <span className="apagado">{cliente.email}{cliente.arroba ? ` · @${cliente.arroba}` : ''}</span>
             <span className={cliente.plus ? 'admin-plus-estado admin-plus-ativo' : 'admin-plus-estado'}>
               {cliente.plus && cliente.plusAte ? `Plus até ${diaMes(cliente.plusAte)}` : 'Plano grátis'}
               {!cliente.plus && (cliente.testeUsado ? ' · já usou o teste' : ' · teste ainda não usado')}
@@ -97,6 +112,10 @@ export default function AdminDarPlus() {
               </button>
             ))}
           </div>
+
+          <button type="button" className="botao botao-contorno botao-mini" disabled={salvando} onClick={verificar}>
+            {cliente.verificado ? 'Tirar verificado' : 'Verificar'}
+          </button>
 
           {cliente.plus && (
             confirmarTirar ? (

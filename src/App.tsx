@@ -31,10 +31,11 @@ export default function App() {
         <Route path="/app/colecao" element={<Painel tela="colecao" />} />
         <Route path="/app/loja" element={<Painel tela="loja" />} />
         <Route path="/app/loja/:tipo" element={<Painel tela="loja" />} />
-        <Route path="/app/amigos" element={<Painel tela="amigos" />} />
-        <Route path="/app/amigos/:amigoId" element={<Painel tela="amigos" />} />
+        <Route path="/app/seguindo" element={<Painel tela="seguindo" />} />
+        <Route path="/app/u/:arroba" element={<Painel tela="seguindo" />} />
         <Route path="/app/conta" element={<Painel tela="conta" />} />
-        {/* Link de convite de amigo: guarda o código e manda pro app (ou pra criar conta) */}
+        {/* Link do perfil (bio): com login abre o perfil; sem login guarda e manda criar conta */}
+        <Route path="/u/:arroba" element={<Convite />} />
         <Route path="/convite/:codigo" element={<Convite />} />
         <Route path="/app/admin" element={<Painel tela="admin" />} />
         <Route path="/app/comecar" element={<Comecar />} />

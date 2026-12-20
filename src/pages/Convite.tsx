@@ -1,21 +1,25 @@
 import { useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { guardarConvite } from '../lib/amigos'
+import { guardarPerfil } from '../lib/amigos'
 
 /**
- * /convite/CODIGO: alguém mandou o link. Guarda o código neste aparelho e segue:
- * com login → aba Amigos (lá o convite é aceito); sem login → criar conta (e depois cai em Amigos).
+ * /u/fulano: link do perfil de alguém (ex.: na bio do Instagram).
+ * Com login -> abre o perfil no app; sem login -> guarda o @ e manda criar conta (depois cai no perfil).
+ * /convite/CODIGO (links antigos de amigos) -> só abre a aba Seguindo.
  */
 export default function Convite() {
-  const { codigo } = useParams()
+  const { arroba } = useParams()
   const navegar = useNavigate()
 
   useEffect(() => {
-    if (codigo) guardarConvite(codigo)
-    supabase.auth.getSession().then(({ data }) =>
-      navegar(data.session ? '/app/amigos' : '/criar-conta', { replace: true }))
-  }, [codigo, navegar])
+    const limpo = arroba?.toLowerCase().replace(/[^a-z0-9._]/g, '')
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session) return navegar(limpo ? `/app/u/${limpo}` : '/app/seguindo', { replace: true })
+      if (limpo) guardarPerfil(limpo)
+      navegar('/criar-conta', { replace: true })
+    })
+  }, [arroba, navegar])
 
   return <main className="conta" />
 }

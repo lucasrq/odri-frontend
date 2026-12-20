@@ -3,35 +3,53 @@ import { supabase } from './supabase'
 import type { Cliente } from './cadastro'
 import type { PerfumeResumo } from './colecao'
 
-/** Um amigo na lista (AmigoDTO). */
-export type Amigo = { id: string; nome: string; fotoUrl: string | null; perfumes: number }
+/** Uma pessoa na pesquisa ou na lista de quem eu sigo (PessoaDTO). */
+export type Pessoa = { id: string; nome: string; arroba: string; fotoUrl: string | null; verificado: boolean; sigo: boolean }
 
-/** Nome, foto e coleção de um amigo (PerfilAmigoDTO). */
-export type PerfilAmigo = { id: string; nome: string; fotoUrl: string | null; colecao: PerfumeResumo[] }
+/** Perfil público (PerfilPessoaDTO): só os números de seguidores/seguindo + a coleção. */
+export type PerfilPessoa = Omit<Pessoa, 'sigo'> & {
+  seguidores: number
+  seguindo: number
+  sigo: boolean
+  souEu: boolean
+  colecao: PerfumeResumo[]
+}
 
-export const listarAmigos = () => api<Amigo[]>('/amigos')
-export const meuCodigo = () => api<{ codigo: string }>('/amigos/codigo')
-export const aceitarConvite = (codigo: string) =>
-  api<Amigo>(`/amigos/convite/${encodeURIComponent(codigo)}`, { method: 'POST' })
-export const verAmigo = (id: string) => api<PerfilAmigo>(`/amigos/${id}`)
-export const desfazerAmizade = (id: string) => api<void>(`/amigos/${id}`, { method: 'DELETE' })
+/** Minha aba: meus números e quem eu sigo (MinhaRedeDTO). */
+export type MinhaRede = { seguidores: number; seguindoTotal: number; seguindo: Pessoa[] }
 
-/** Link que a pessoa manda pros amigos. */
-export const linkConvite = (codigo: string) => `${window.location.origin}/convite/${codigo}`
+export const pesquisarPessoas = (q: string) => api<Pessoa[]>(`/social/pesquisa?q=${encodeURIComponent(q)}`)
+export const minhaRede = () => api<MinhaRede>('/social/eu')
+export const verPerfil = (arroba: string) => api<PerfilPessoa>(`/social/perfil/${encodeURIComponent(arroba)}`)
+export const seguir = (id: string) => api<void>(`/social/seguir/${id}`, { method: 'POST' })
+export const deixarDeSeguir = (id: string) => api<void>(`/social/seguir/${id}`, { method: 'DELETE' })
+export const mudarArroba = (arroba: string) =>
+  api<Cliente>('/clientes/eu/arroba', { method: 'PUT', body: JSON.stringify({ arroba }) })
 
-/* ---------- Convite guardado (quem abriu o link antes de entrar/criar conta) ---------- */
+/** Link do perfil (pra colocar na bio). */
+export const linkPerfil = (arroba: string) => `${window.location.origin}/u/${arroba}`
 
-const CHAVE_CONVITE = 'odri-convite'
-export const guardarConvite = (codigo: string) => localStorage.setItem(CHAVE_CONVITE, codigo)
-export const conviteGuardado = () => localStorage.getItem(CHAVE_CONVITE)
-export const esquecerConvite = () => localStorage.removeItem(CHAVE_CONVITE)
+/** 1.240 -> "1,2 mil" */
+export function numeroCurto(n: number) {
+  if (n < 1000) return String(n)
+  if (n < 1_000_000) return `${(n / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil`
+  return `${(n / 1_000_000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi`
+}
 
-export function mensagemAmigos(e: unknown) {
+/* ---------- Perfil guardado (quem abriu o link /u/fulano antes de entrar/criar conta) ---------- */
+
+const CHAVE_PERFIL = 'odri-perfil-aberto'
+export const guardarPerfil = (arroba: string) => { try { localStorage.setItem(CHAVE_PERFIL, arroba) } catch { /* aba anônima */ } }
+export const perfilGuardado = () => { try { return localStorage.getItem(CHAVE_PERFIL) } catch { return null } }
+export const esquecerPerfil = () => { try { localStorage.removeItem(CHAVE_PERFIL) } catch { /* aba anônima */ } }
+
+export function mensagemSocial(e: unknown) {
   if (e instanceof ErroApi) {
     if (e.status === 0) return 'Sem conexão com a odri. Tente de novo.'
-    if (e.status === 404) return 'Esse convite não existe mais.'
-    if (e.status === 400) return 'Esse é o seu próprio convite. Manda ele pra um amigo!'
-    if (e.status === 403) return 'Chegou no limite da lista.'
+    if (e.status === 404) return 'Esse perfil não existe.'
+    if (e.status === 409) return 'Esse @ já está em uso. Tente outro.'
+    if (e.status === 400) return 'Use de 3 a 20 letras minúsculas, números, ponto ou _.'
+    if (e.status === 403) return 'Chegou no limite.'
   }
   return 'Algo deu errado. Tente de novo.'
 }

@@ -68,6 +68,8 @@ export type ClienteAdmin = {
   plus: boolean
   plusAte: string | null
   testeUsado: boolean
+  arroba: string | null
+  verificado: boolean
 }
 
 export const buscarClienteAdmin = (email: string) =>
@@ -76,6 +78,10 @@ export const buscarClienteAdmin = (email: string) =>
 /** dias = 0 tira o Plus. */
 export const darPlusAdmin = (id: string, dias: number) =>
   api<ClienteAdmin>(`/admin/clientes/${id}/plus`, { method: 'POST', body: JSON.stringify({ dias }) })
+
+/** Liga/desliga o selo de verificado. */
+export const verificarAdmin = (id: string, verificado: boolean) =>
+  api<ClienteAdmin>(`/admin/clientes/${id}/verificado`, { method: 'POST', body: JSON.stringify({ verificado }) })
 
 /**
  * Texto pronto pra colar no Claude: as regras, o formato do SQL e a lista de pendentes.

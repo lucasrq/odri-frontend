@@ -21,8 +21,8 @@ import PagarPix from '../components/PagarPix'
 import AdesivoStory from '../components/AdesivoStory'
 import AdesivoDia from '../components/AdesivoDia'
 import AdminPerfumes from '../components/AdminPerfumes'
-import Amigos, { FotoConta, FotoPerfil, IconeAmigos } from '../components/Amigos'
-import { conviteGuardado } from '../lib/amigos'
+import Seguindo, { ArrobaConta, FotoConta, FotoPerfil, IconeAmigos } from '../components/Amigos'
+import { perfilGuardado } from '../lib/amigos'
 import VitrineBlackFriday, { vitrineNoAr } from '../components/VitrineBlackFriday'
 import ReguaDia, { POS_PERIODO } from '../components/ReguaDia'
 import IconeOcasiao, { COR_OCASIAO } from '../components/IconeOcasiao'
@@ -35,7 +35,7 @@ import {
   minhaAssinatura, Ocasiao,
 } from '../lib/plus'
 
-type Tela = 'hoje' | 'colecao' | 'loja' | 'amigos' | 'conta' | 'admin'
+type Tela = 'hoje' | 'colecao' | 'loja' | 'seguindo' | 'conta' | 'admin'
 type Estado = 'carregando' | 'pronto' | 'semLocal' | 'erro'
 
 const LIMITE_GRATIS = 6
@@ -87,8 +87,8 @@ export default function Painel({ tela }: { tela: Tela }) {
           if (colecao.length === 0) return navegar('/app/comecar', { replace: true })
           marcarComecou(c.id)
         }
-        // Veio pelo link de convite de um amigo: abre a aba Amigos (ela aceita o convite)
-        if (conviteGuardado() && tela !== 'amigos') navegar('/app/amigos', { replace: true })
+        // Veio pelo link /u/fulano: abre a aba Seguindo (ela leva pro perfil)
+        if (perfilGuardado() && tela !== 'seguindo') navegar('/app/seguindo', { replace: true })
         await carregar(c)
       } catch {
         setEstado('erro')
@@ -161,7 +161,7 @@ export default function Painel({ tela }: { tela: Tela }) {
           />
         )}
 
-        {tela === 'amigos' && <Amigos cliente={cliente} />}
+        {tela === 'seguindo' && <Seguindo cliente={cliente} />}
         {tela === 'conta' && <Conta cliente={cliente} aoMudarCliente={setCliente} aoVerPlus={() => setVerPlus(true)} />}
         {tela === 'admin' && <AdminPerfumes />}
 
@@ -260,8 +260,8 @@ function ItensMenu() {
       <NavLink to="/app/loja" className="painel-item-menu">
         <IconeSacola />Loja
       </NavLink>
-      <NavLink to="/app/amigos" className="painel-item-menu">
-        <IconeAmigos />Amigos
+      <NavLink to="/app/seguindo" className="painel-item-menu">
+        <IconeAmigos />Seguindo
       </NavLink>
     </>
   )
@@ -1581,6 +1581,7 @@ function Conta({ cliente, aoMudarCliente, aoVerPlus }: {
         <h3 className="grupo-titulo">Perfil</h3>
         <div className="grupo">
           <FotoConta cliente={cliente} aoMudarCliente={aoMudarCliente} />
+          <ArrobaConta cliente={cliente} aoMudarCliente={aoMudarCliente} />
         </div>
       </div>
 

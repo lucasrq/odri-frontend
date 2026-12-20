@@ -1,14 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { FormEvent, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { Cliente } from '../lib/cadastro'
 import {
-  aceitarConvite, Amigo, conviteGuardado, desfazerAmizade, esquecerConvite, linkConvite, listarAmigos,
-  meuCodigo, mensagemAmigos, PerfilAmigo, tirarFoto, trocarFoto, verAmigo,
+  deixarDeSeguir, esquecerPerfil, linkPerfil, mensagemSocial, minhaRede, MinhaRede, mudarArroba, numeroCurto,
+  perfilGuardado, PerfilPessoa, Pessoa, pesquisarPessoas, seguir, tirarFoto, trocarFoto, verPerfil,
 } from '../lib/amigos'
 import { NOME_FAMILIA, NOME_INTENSIDADE } from '../lib/painel'
 import Frasco from './Frasco'
 import { Check, Seta } from './Icones'
-
 /** Foto redonda; sem foto, mostra a inicial do nome. */
 export function FotoPerfil({ nome, url, tamanho = 44 }: { nome: string; url?: string | null; tamanho?: number }) {
   const estilo = { width: tamanho, height: tamanho, fontSize: Math.round(tamanho * 0.4) }
@@ -29,134 +28,241 @@ export function IconeAmigos({ tamanho = 22 }: { tamanho?: number }) {
   )
 }
 
-/** Aba Amigos (/app/amigos) e coleção de um amigo (/app/amigos/:amigoId). */
-export default function Amigos({ cliente }: { cliente: Cliente | null }) {
-  const { amigoId } = useParams()
-  if (amigoId) return <PerfilDoAmigo id={amigoId} />
-  return <MeusAmigos cliente={cliente} />
+/** Selo azul de verificado (só o admin liga). */
+export function SeloVerificado({ tamanho = 16 }: { tamanho?: number }) {
+  return (
+    <svg className="selo-verificado" width={tamanho} height={tamanho} viewBox="0 0 24 24" role="img" aria-label="Verificado">
+      <path fill="currentColor" d="M12 1.8l2.6 1.9 3.2-.1 1 3 2.6 1.9-1 3.1 1 3.1-2.6 1.9-1 3-3.2-.1L12 22.2l-2.6-1.9-3.2.1-1-3L2.6 15.5l1-3.1-1-3.1 2.6-1.9 1-3 3.2.1z" />
+      <path d="M7.8 12.3l2.8 2.8 5.6-5.8" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
 }
 
-function MeusAmigos({ cliente }: { cliente: Cliente | null }) {
-  const [amigos, setAmigos] = useState<Amigo[] | null>(null)
-  const [codigo, setCodigo] = useState('')
-  const [recado, setRecado] = useState('')
+/** Nome + selo (quando tiver). */
+function NomeComSelo({ nome, verificado }: { nome: string; verificado: boolean }) {
+  return <>{nome}{verificado && <> <SeloVerificado /></>}</>
+}
+
+/** Aba Seguindo (/app/seguindo) e perfil de alguém (/app/u/:arroba). */
+export default function Seguindo({ cliente }: { cliente: Cliente | null }) {
+  const { arroba } = useParams()
+  if (arroba) return <Perfil arroba={arroba} />
+  return <MinhaAba cliente={cliente} />
+}
+
+function MinhaAba({ cliente }: { cliente: Cliente | null }) {
+  const navegar = useNavigate()
+  const [rede, setRede] = useState<MinhaRede | null>(null)
+  const [texto, setTexto] = useState('')
+  const [achados, setAchados] = useState<Pessoa[] | null>(null)
+  const [erro, setErro] = useState('')
   const [copiado, setCopiado] = useState(false)
 
   useEffect(() => {
     if (!cliente) return
-    ;(async () => {
-      // Abriu o link de alguém antes de entrar: aceita agora
-      const convite = conviteGuardado()
-      if (convite) {
-        esquecerConvite()
-        try {
-          const novo = await aceitarConvite(convite)
-          setRecado(`Você e ${novo.nome.split(' ')[0]} agora são amigos.`)
-        } catch (e) {
-          setRecado(mensagemAmigos(e))
-        }
-      }
-      const [lista, cod] = await Promise.all([listarAmigos(), meuCodigo()])
-      setAmigos(lista)
-      setCodigo(cod.codigo)
-    })().catch((e) => { setRecado(mensagemAmigos(e)); setAmigos([]) })
+    // Abriu o link /u/fulano antes de entrar: vai direto pro perfil
+    const guardado = perfilGuardado()
+    if (guardado) {
+      esquecerPerfil()
+      navegar(`/app/u/${guardado}`, { replace: true })
+      return
+    }
+    minhaRede().then(setRede).catch((e) => { setErro(mensagemSocial(e)); setRede({ seguidores: 0, seguindoTotal: 0, seguindo: [] }) })
   }, [cliente?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function convidar() {
-    const link = linkConvite(codigo)
-    const texto = 'Me adiciona na odri pra ver minha coleção de perfumes'
-    if (navigator.share) {
-      try { await navigator.share({ title: 'odri', text: texto, url: link }); return } catch { /* cancelou */ }
+  // Pesquisa enquanto digita (espera a pessoa parar 300 ms)
+  useEffect(() => {
+    const t = texto.trim().replace(/^@/, '')
+    if (t.length < 2) { setAchados(null); return }
+    let valendo = true
+    const espera = setTimeout(() => {
+      pesquisarPessoas(t).then((r) => valendo && setAchados(r)).catch(() => valendo && setAchados([]))
+    }, 300)
+    return () => { valendo = false; clearTimeout(espera) }
+  }, [texto])
+
+  async function alternarSeguir(p: Pessoa) {
+    const antes = p.sigo
+    const trocar = (lista: Pessoa[] | null) => lista?.map((x) => (x.id === p.id ? { ...x, sigo: !antes } : x)) ?? null
+    setAchados(trocar)
+    try {
+      await (antes ? deixarDeSeguir(p.id) : seguir(p.id))
+      setRede(await minhaRede())
+    } catch (e) {
+      setAchados((l) => l?.map((x) => (x.id === p.id ? { ...x, sigo: antes } : x)) ?? null)
+      setErro(mensagemSocial(e))
     }
-    await navigator.clipboard.writeText(`${texto}: ${link}`)
+  }
+
+  async function compartilhar() {
+    if (!cliente?.arroba) return
+    const link = linkPerfil(cliente.arroba)
+    const msg = 'Minha coleção de perfumes na odri'
+    if (navigator.share) {
+      try { await navigator.share({ title: 'odri', text: msg, url: link }); return } catch { /* cancelou */ }
+    }
+    await navigator.clipboard.writeText(link)
     setCopiado(true)
     setTimeout(() => setCopiado(false), 2500)
   }
 
   if (!cliente) return null
+  const pesquisando = achados !== null
 
   return (
-    <section className="painel-pagina amigos" aria-labelledby="titulo-amigos">
-      <h2 id="titulo-amigos" className="painel-titulo-pagina">Amigos</h2>
+    <section className="painel-pagina amigos" aria-labelledby="titulo-seguindo">
+      <h2 id="titulo-seguindo" className="painel-titulo-pagina">Seguindo</h2>
 
-      <div className="amigos-convite">
-        <span className="amigos-convite-icone"><IconeAmigos tamanho={26} /></span>
-        <div className="amigos-convite-texto">
-          <strong>Veja o que seus amigos usam</strong>
-          <span>Mande seu link. Quem abrir vira seu amigo e vocês veem a coleção um do outro.</span>
-        </div>
-        <button type="button" className="botao botao-destaque" onClick={convidar} disabled={!codigo}>
-          {copiado ? <><Check /> Link copiado</> : 'Convidar'}
-        </button>
-      </div>
+      <Link to={cliente.arroba ? `/app/u/${cliente.arroba}` : '#'} className="social-eu">
+        <FotoPerfil nome={cliente.nome} url={cliente.fotoUrl} tamanho={52} />
+        <span className="social-eu-texto">
+          <strong><NomeComSelo nome={cliente.nome} verificado={!!cliente.verificado} /></strong>
+          <span className="apagado">@{cliente.arroba ?? '…'}</span>
+        </span>
+        <span className="social-numeros">
+          <span><strong>{rede ? numeroCurto(rede.seguidores) : '–'}</strong> seguidores</span>
+          <span><strong>{rede ? numeroCurto(rede.seguindoTotal) : '–'}</strong> seguindo</span>
+        </span>
+      </Link>
+      <button type="button" className="link-texto social-compartilhar" onClick={compartilhar} disabled={!cliente.arroba}>
+        {copiado ? <><Check tamanho={14} /> Link do perfil copiado</> : 'Compartilhar meu perfil'}
+      </button>
 
-      {recado && <p className="amigos-recado" role="status">{recado}</p>}
+      <label className="campo social-busca">
+        <span className="so-leitor">Pesquisar pessoas</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
+        </svg>
+        <input
+          type="search" placeholder="Pesquisar por @ ou nome" value={texto} autoComplete="off"
+          onChange={(e) => setTexto(e.target.value)} maxLength={40}
+        />
+      </label>
 
-      <div>
-        <h3 className="grupo-titulo">Seus amigos{amigos && amigos.length > 0 ? ` · ${amigos.length}` : ''}</h3>
-        {amigos === null ? (
-          <div className="grupo"><div className="grupo-linha amigos-carregando" /></div>
-        ) : amigos.length === 0 ? (
-          <div className="amigos-vazio">
-            <IconeAmigos tamanho={34} />
-            <strong>Nenhum amigo ainda</strong>
-            <span className="apagado">Quando alguém abrir o seu link, aparece aqui.</span>
-          </div>
+      {erro && <p className="amigos-recado" role="status">{erro}</p>}
+
+      {pesquisando ? (
+        achados.length === 0 ? (
+          <p className="apagado social-nada">Ninguém encontrado com “{texto.trim()}”.</p>
         ) : (
           <div className="grupo">
-            {amigos.map((a) => (
-              <Link key={a.id} to={`/app/amigos/${a.id}`} className="grupo-linha amigos-linha">
-                <FotoPerfil nome={a.nome} url={a.fotoUrl} tamanho={40} />
-                <span className="grupo-texto">
-                  <strong>{a.nome}</strong>
-                  <small>{a.perfumes} {a.perfumes === 1 ? 'perfume' : 'perfumes'} na coleção</small>
-                </span>
-                <span className="amigos-seta" aria-hidden="true"><Seta tamanho={18} /></span>
-              </Link>
+            {achados.map((p) => (
+              <div key={p.id} className="grupo-linha amigos-linha social-linha">
+                <Link to={`/app/u/${p.arroba}`} className="social-quem">
+                  <FotoPerfil nome={p.nome} url={p.fotoUrl} tamanho={40} />
+                  <span className="grupo-texto">
+                    <strong><NomeComSelo nome={p.nome} verificado={p.verificado} /></strong>
+                    <small>@{p.arroba}</small>
+                  </span>
+                </Link>
+                <button
+                  type="button" className={`botao botao-mini ${p.sigo ? 'botao-contorno' : 'botao-escuro'}`}
+                  onClick={() => alternarSeguir(p)}
+                >
+                  {p.sigo ? 'Seguindo' : 'Seguir'}
+                </button>
+              </div>
             ))}
           </div>
-        )}
-      </div>
+        )
+      ) : (
+        <div>
+          <h3 className="grupo-titulo">Quem você segue</h3>
+          {rede === null ? (
+            <div className="grupo"><div className="grupo-linha amigos-carregando" /></div>
+          ) : rede.seguindo.length === 0 ? (
+            <div className="amigos-vazio">
+              <strong>Você ainda não segue ninguém</strong>
+              <span className="apagado">Pesquise pelo @ ou nome pra ver a coleção de perfumes de alguém.</span>
+            </div>
+          ) : (
+            <div className="grupo">
+              {rede.seguindo.map((p) => (
+                <Link key={p.id} to={`/app/u/${p.arroba}`} className="grupo-linha amigos-linha">
+                  <FotoPerfil nome={p.nome} url={p.fotoUrl} tamanho={40} />
+                  <span className="grupo-texto">
+                    <strong><NomeComSelo nome={p.nome} verificado={p.verificado} /></strong>
+                    <small>@{p.arroba}</small>
+                  </span>
+                  <span className="amigos-seta" aria-hidden="true"><Seta tamanho={18} /></span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </section>
   )
 }
 
-function PerfilDoAmigo({ id }: { id: string }) {
+function Perfil({ arroba }: { arroba: string }) {
   const navegar = useNavigate()
-  const [perfil, setPerfil] = useState<PerfilAmigo | null>(null)
+  const [perfil, setPerfil] = useState<PerfilPessoa | null>(null)
   const [erro, setErro] = useState('')
-  const [confirmar, setConfirmar] = useState(false)
+  const [salvando, setSalvando] = useState(false)
 
   useEffect(() => {
-    verAmigo(id).then(setPerfil).catch((e) => setErro(mensagemAmigos(e)))
-  }, [id])
+    setPerfil(null)
+    setErro('')
+    verPerfil(arroba).then(setPerfil).catch((e) => setErro(mensagemSocial(e)))
+  }, [arroba])
 
-  async function desfazer() {
-    await desfazerAmizade(id).catch(() => {})
-    navegar('/app/amigos', { replace: true })
+  async function alternar() {
+    if (!perfil) return
+    setSalvando(true)
+    const antes = perfil.sigo
+    setPerfil({ ...perfil, sigo: !antes, seguidores: perfil.seguidores + (antes ? -1 : 1) })
+    try {
+      await (antes ? deixarDeSeguir(perfil.id) : seguir(perfil.id))
+    } catch (e) {
+      setPerfil({ ...perfil })
+      setErro(mensagemSocial(e))
+    } finally {
+      setSalvando(false)
+    }
   }
 
-  if (erro) return <section className="painel-pagina amigos"><p>{erro}</p><Link to="/app/amigos" className="link-texto">Voltar</Link></section>
+  const voltar = () => (window.history.length > 1 ? navegar(-1) : navegar('/app/seguindo'))
+
+  if (erro && !perfil) return (
+    <section className="painel-pagina amigos"><p>{erro}</p><Link to="/app/seguindo" className="link-texto">Voltar</Link></section>
+  )
   if (!perfil) return <section className="painel-pagina amigos"><p className="apagado">Carregando…</p></section>
 
   const primeiro = perfil.nome.split(' ')[0]
   const qtd = perfil.colecao.length
   return (
-    <section className="painel-pagina amigos" aria-labelledby="titulo-amigo">
-      <Link to="/app/amigos" className="amigos-voltar">← Amigos</Link>
+    <section className="painel-pagina amigos" aria-labelledby="titulo-perfil">
+      <button type="button" className="amigos-voltar" onClick={voltar}>← Voltar</button>
 
-      <div className="amigos-cabeca">
-        <FotoPerfil nome={perfil.nome} url={perfil.fotoUrl} tamanho={72} />
-        <div>
-          <h2 id="titulo-amigo" className="painel-titulo-pagina">{perfil.nome}</h2>
-          <span className="apagado">{qtd} {qtd === 1 ? 'perfume' : 'perfumes'} na coleção</span>
+      <div className="social-perfil">
+        <FotoPerfil nome={perfil.nome} url={perfil.fotoUrl} tamanho={84} />
+        <div className="social-perfil-texto">
+          <h2 id="titulo-perfil" className="painel-titulo-pagina"><NomeComSelo nome={perfil.nome} verificado={perfil.verificado} /></h2>
+          <span className="apagado">@{perfil.arroba}</span>
+          <span className="social-numeros">
+            <span><strong>{numeroCurto(perfil.seguidores)}</strong> seguidores</span>
+            <span><strong>{numeroCurto(perfil.seguindo)}</strong> seguindo</span>
+            <span><strong>{qtd}</strong> {qtd === 1 ? 'perfume' : 'perfumes'}</span>
+          </span>
         </div>
       </div>
 
+      {!perfil.souEu && (
+        <button
+          type="button" className={`botao ${perfil.sigo ? 'botao-contorno' : 'botao-escuro'} social-seguir`}
+          onClick={alternar} disabled={salvando}
+        >
+          {perfil.sigo ? 'Seguindo' : 'Seguir'}
+        </button>
+      )}
+      {erro && <p className="amigos-recado" role="status">{erro}</p>}
+
+      <h3 className="grupo-titulo">Coleção</h3>
       {qtd === 0 ? (
         <div className="amigos-vazio">
           <strong>Coleção vazia</strong>
-          <span className="apagado">{primeiro} ainda não adicionou perfumes.</span>
+          <span className="apagado">{perfil.souEu ? 'Você ainda não adicionou perfumes.' : `${primeiro} ainda não adicionou perfumes.`}</span>
         </div>
       ) : (
         <ul className="prateleira">
@@ -180,19 +286,62 @@ function PerfilDoAmigo({ id }: { id: string }) {
           })}
         </ul>
       )}
-
-      <div className="amigos-desfazer">
-        {!confirmar
-          ? <button type="button" className="link-texto" onClick={() => setConfirmar(true)}>Desfazer amizade</button>
-          : (
-            <span>
-              Tirar {primeiro} dos amigos?{' '}
-              <button type="button" className="botao botao-contorno botao-mini" onClick={() => setConfirmar(false)}>Não</button>{' '}
-              <button type="button" className="botao botao-escuro botao-mini" onClick={desfazer}>Sim, tirar</button>
-            </span>
-          )}
-      </div>
     </section>
+  )
+}
+
+/** Linha "Seu @" da tela Minha conta: abre um campo pra trocar. */
+export function ArrobaConta({ cliente, aoMudarCliente }: { cliente: Cliente | null; aoMudarCliente: (c: Cliente) => void }) {
+  const [aberto, setAberto] = useState(false)
+  const [valor, setValor] = useState('')
+  const [salvando, setSalvando] = useState(false)
+  const [recado, setRecado] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null)
+
+  useEffect(() => { setValor(cliente?.arroba ?? '') }, [cliente?.arroba])
+
+  async function salvar(e: FormEvent) {
+    e.preventDefault()
+    const novo = valor.trim().toLowerCase().replace(/^@/, '')
+    if (!/^[a-z0-9._]{3,20}$/.test(novo)) {
+      return setRecado({ tipo: 'erro', texto: 'Use de 3 a 20 letras minúsculas, números, ponto ou _.' })
+    }
+    setSalvando(true)
+    setRecado(null)
+    try {
+      aoMudarCliente(await mudarArroba(novo))
+      setRecado({ tipo: 'ok', texto: '@ salvo.' })
+    } catch (erro) {
+      setRecado({ tipo: 'erro', texto: mensagemSocial(erro) })
+    } finally {
+      setSalvando(false)
+    }
+  }
+
+  if (!cliente) return null
+  return (
+    <>
+      <button type="button" className="grupo-linha grupo-botao conta-linha-ajuste" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
+        <span className="grupo-texto"><strong>Seu @</strong></span>
+        <span className="grupo-valor">@{cliente.arroba ?? '…'}</span>
+        <span className={`grupo-seta ${aberto ? 'aberta' : ''}`} aria-hidden="true">›</span>
+      </button>
+      {aberto && (
+        <form className="grupo-painel" onSubmit={salvar} noValidate>
+          <label className="campo social-campo-arroba">
+            <span className="so-leitor">Seu @</span>
+            <span aria-hidden="true">@</span>
+            <input
+              type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={20} autoFocus
+              value={valor} onChange={(e) => setValor(e.target.value.toLowerCase().replace(/[^a-z0-9._]/g, ''))}
+            />
+          </label>
+          {recado && <p className={recado.tipo === 'ok' ? 'conta-aviso' : 'conta-erro'} role="status">{recado.texto}</p>}
+          <button type="submit" className="botao botao-escuro botao-campo conta-botao" disabled={salvando || valor === cliente.arroba}>
+            {salvando ? 'Salvando…' : 'Salvar @'}
+          </button>
+        </form>
+      )}
+    </>
   )
 }
 
@@ -229,7 +378,7 @@ export function FotoConta({ cliente, aoMudarCliente }: { cliente: Cliente | null
       <FotoPerfil nome={cliente.nome} url={cliente.fotoUrl} tamanho={56} />
       <span className="grupo-texto">
         <small>Foto de perfil</small>
-        <strong>{subindo ? 'Enviando…' : cliente.fotoUrl ? 'Seus amigos veem essa foto' : 'Sem foto'}</strong>
+        <strong>{subindo ? 'Enviando…' : cliente.fotoUrl ? 'Aparece no seu perfil' : 'Sem foto'}</strong>
         {erro && <small role="alert">{erro}</small>}
       </span>
       <input ref={arquivo} type="file" accept="image/*" hidden onChange={escolher} />

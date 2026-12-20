@@ -20,6 +20,8 @@ export type Cliente = {
   testeUsado?: boolean // os 3 dias grátis só uma vez
   ocasiaoId?: number | null // ocasião escolhida hoje (Plus); some à meia-noite
   fotoUrl?: string | null // foto de perfil; null = inicial do nome
+  arroba?: string | null // @ público (sem o "@")
+  verificado?: boolean // selo dado pelo admin
 }
 
 /**
