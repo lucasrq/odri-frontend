@@ -21,7 +21,7 @@ import PagarPix from '../components/PagarPix'
 import AdesivoStory from '../components/AdesivoStory'
 import AdesivoDia from '../components/AdesivoDia'
 import AdminPerfumes from '../components/AdminPerfumes'
-import Seguindo, { ArrobaConta, FotoConta, FotoPerfil, IconeAmigos } from '../components/Amigos'
+import Seguindo, { FotoPerfil, IconeAmigos, PerfilConta } from '../components/Amigos'
 import { perfilGuardado } from '../lib/amigos'
 import VitrineBlackFriday, { vitrineNoAr } from '../components/VitrineBlackFriday'
 import ReguaDia, { POS_PERIODO } from '../components/ReguaDia'
@@ -1579,10 +1579,7 @@ function Conta({ cliente, aoMudarCliente, aoVerPlus }: {
 
       <div>
         <h3 className="grupo-titulo">Perfil</h3>
-        <div className="grupo">
-          <FotoConta cliente={cliente} aoMudarCliente={aoMudarCliente} />
-          <ArrobaConta cliente={cliente} aoMudarCliente={aoMudarCliente} />
-        </div>
+        <PerfilConta cliente={cliente} aoMudarCliente={aoMudarCliente} />
       </div>
 
       <div>

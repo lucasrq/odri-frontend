@@ -12,8 +12,18 @@ export type PerfilPessoa = Omit<Pessoa, 'sigo'> & {
   seguindo: number
   sigo: boolean
   souEu: boolean
-  colecao: PerfumeResumo[]
+  colecao: PerfumeDoPerfil[]
 }
+
+/** Perfume na coleção de alguém (PerfumeAmigoDTO): link = afiliado; euTenho = está na minha coleção. */
+export type PerfumeDoPerfil = PerfumeResumo & {
+  clima: 'CALOR' | 'FRIO' | 'TODOS' | null
+  loja: 'AMAZON' | 'MERCADO_LIVRE' | null
+  link: string | null
+  euTenho: boolean
+}
+
+export const NOME_CLIMA = { CALOR: 'Dias quentes', FRIO: 'Dias frios', TODOS: 'Qualquer clima' } as const
 
 /** Minha aba: meus números e quem eu sigo (MinhaRedeDTO). */
 export type MinhaRede = { seguidores: number; seguindoTotal: number; seguindo: Pessoa[] }

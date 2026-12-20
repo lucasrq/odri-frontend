@@ -1,13 +1,18 @@
 import { FormEvent, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { Cliente } from '../lib/cadastro'
 import {
-  deixarDeSeguir, esquecerPerfil, linkPerfil, mensagemSocial, minhaRede, MinhaRede, mudarArroba, numeroCurto,
-  perfilGuardado, PerfilPessoa, Pessoa, pesquisarPessoas, seguir, tirarFoto, trocarFoto, verPerfil,
+  deixarDeSeguir, esquecerPerfil, linkPerfil, mensagemSocial, minhaRede, MinhaRede, mudarArroba, NOME_CLIMA,
+  numeroCurto, PerfilPessoa, perfilGuardado, PerfumeDoPerfil, Pessoa, pesquisarPessoas, seguir, tirarFoto,
+  trocarFoto, verPerfil,
 } from '../lib/amigos'
-import { NOME_FAMILIA, NOME_INTENSIDADE } from '../lib/painel'
+import { adicionarNaColecao, mensagemColecao } from '../lib/colecao'
+import { registrarEvento } from '../lib/eventos'
+import { NOME_INTENSIDADE } from '../lib/painel'
 import Frasco from './Frasco'
-import { Check, Seta } from './Icones'
+import { Check, Fechar, Seta } from './Icones'
+
 /** Foto redonda; sem foto, mostra a inicial do nome. */
 export function FotoPerfil({ nome, url, tamanho = 44 }: { nome: string; url?: string | null; tamanho?: number }) {
   const estilo = { width: tamanho, height: tamanho, fontSize: Math.round(tamanho * 0.4) }
@@ -38,9 +43,17 @@ export function SeloVerificado({ tamanho = 16 }: { tamanho?: number }) {
   )
 }
 
+function Lupa() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
+    </svg>
+  )
+}
+
 /** Nome + selo (quando tiver). */
-function NomeComSelo({ nome, verificado }: { nome: string; verificado: boolean }) {
-  return <>{nome}{verificado && <> <SeloVerificado /></>}</>
+function Nome({ nome, verificado, tamanhoSelo = 16 }: { nome: string; verificado: boolean; tamanhoSelo?: number }) {
+  return <span className="social-nome">{nome}{verificado && <SeloVerificado tamanho={tamanhoSelo} />}</span>
 }
 
 /** Aba Seguindo (/app/seguindo) e perfil de alguém (/app/u/:arroba). */
@@ -50,11 +63,14 @@ export default function Seguindo({ cliente }: { cliente: Cliente | null }) {
   return <MinhaAba cliente={cliente} />
 }
 
+/* ======================================================= minha aba */
+
 function MinhaAba({ cliente }: { cliente: Cliente | null }) {
   const navegar = useNavigate()
   const [rede, setRede] = useState<MinhaRede | null>(null)
   const [texto, setTexto] = useState('')
   const [achados, setAchados] = useState<Pessoa[] | null>(null)
+  const [buscando, setBuscando] = useState(false)
   const [erro, setErro] = useState('')
   const [copiado, setCopiado] = useState(false)
 
@@ -73,23 +89,27 @@ function MinhaAba({ cliente }: { cliente: Cliente | null }) {
   // Pesquisa enquanto digita (espera a pessoa parar 300 ms)
   useEffect(() => {
     const t = texto.trim().replace(/^@/, '')
-    if (t.length < 2) { setAchados(null); return }
+    if (t.length < 2) { setAchados(null); setBuscando(false); return }
     let valendo = true
+    setBuscando(true)
     const espera = setTimeout(() => {
-      pesquisarPessoas(t).then((r) => valendo && setAchados(r)).catch(() => valendo && setAchados([]))
+      pesquisarPessoas(t)
+        .then((r) => valendo && setAchados(r))
+        .catch(() => valendo && setAchados([]))
+        .finally(() => valendo && setBuscando(false))
     }, 300)
     return () => { valendo = false; clearTimeout(espera) }
   }, [texto])
 
   async function alternarSeguir(p: Pessoa) {
     const antes = p.sigo
-    const trocar = (lista: Pessoa[] | null) => lista?.map((x) => (x.id === p.id ? { ...x, sigo: !antes } : x)) ?? null
-    setAchados(trocar)
+    const trocar = (valor: boolean) => (l: Pessoa[] | null) => l?.map((x) => (x.id === p.id ? { ...x, sigo: valor } : x)) ?? null
+    setAchados(trocar(!antes))
     try {
       await (antes ? deixarDeSeguir(p.id) : seguir(p.id))
       setRede(await minhaRede())
     } catch (e) {
-      setAchados((l) => l?.map((x) => (x.id === p.id ? { ...x, sigo: antes } : x)) ?? null)
+      setAchados(trocar(antes))
       setErro(mensagemSocial(e))
     }
   }
@@ -97,9 +117,8 @@ function MinhaAba({ cliente }: { cliente: Cliente | null }) {
   async function compartilhar() {
     if (!cliente?.arroba) return
     const link = linkPerfil(cliente.arroba)
-    const msg = 'Minha coleção de perfumes na odri'
     if (navigator.share) {
-      try { await navigator.share({ title: 'odri', text: msg, url: link }); return } catch { /* cancelou */ }
+      try { await navigator.share({ title: 'odri', text: 'Minha coleção de perfumes na odri', url: link }); return } catch { /* cancelou */ }
     }
     await navigator.clipboard.writeText(link)
     setCopiado(true)
@@ -107,87 +126,100 @@ function MinhaAba({ cliente }: { cliente: Cliente | null }) {
   }
 
   if (!cliente) return null
-  const pesquisando = achados !== null
+  const pesquisando = achados !== null || buscando
 
   return (
-    <section className="painel-pagina amigos" aria-labelledby="titulo-seguindo">
+    <section className="painel-pagina social" aria-labelledby="titulo-seguindo">
       <h2 id="titulo-seguindo" className="painel-titulo-pagina">Seguindo</h2>
 
-      <Link to={cliente.arroba ? `/app/u/${cliente.arroba}` : '#'} className="social-eu">
-        <FotoPerfil nome={cliente.nome} url={cliente.fotoUrl} tamanho={52} />
-        <span className="social-eu-texto">
-          <strong><NomeComSelo nome={cliente.nome} verificado={!!cliente.verificado} /></strong>
-          <span className="apagado">@{cliente.arroba ?? '…'}</span>
-        </span>
-        <span className="social-numeros">
-          <span><strong>{rede ? numeroCurto(rede.seguidores) : '–'}</strong> seguidores</span>
-          <span><strong>{rede ? numeroCurto(rede.seguindoTotal) : '–'}</strong> seguindo</span>
-        </span>
-      </Link>
-      <button type="button" className="link-texto social-compartilhar" onClick={compartilhar} disabled={!cliente.arroba}>
-        {copiado ? <><Check tamanho={14} /> Link do perfil copiado</> : 'Compartilhar meu perfil'}
-      </button>
+      <div className="social-eu">
+        <Link to={cliente.arroba ? `/app/u/${cliente.arroba}` : '/app/conta'} className="social-eu-quem">
+          <FotoPerfil nome={cliente.nome} url={cliente.fotoUrl} tamanho={60} />
+          <span className="social-eu-texto">
+            <strong><Nome nome={cliente.nome} verificado={!!cliente.verificado} /></strong>
+            <span>@{cliente.arroba ?? '…'}</span>
+          </span>
+        </Link>
+        <div className="social-eu-numeros">
+          <span><strong>{rede ? numeroCurto(rede.seguidores) : '–'}</strong>seguidores</span>
+          <span><strong>{rede ? numeroCurto(rede.seguindoTotal) : '–'}</strong>seguindo</span>
+        </div>
+        <button type="button" className="social-eu-link" onClick={compartilhar} disabled={!cliente.arroba}>
+          {copiado ? <><Check tamanho={15} /> Link copiado</> : 'Compartilhar meu perfil'}
+        </button>
+      </div>
 
-      <label className="campo social-busca">
+      <label className="social-busca">
         <span className="so-leitor">Pesquisar pessoas</span>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-          <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
-        </svg>
+        <Lupa />
         <input
           type="search" placeholder="Pesquisar por @ ou nome" value={texto} autoComplete="off"
           onChange={(e) => setTexto(e.target.value)} maxLength={40}
         />
       </label>
 
-      {erro && <p className="amigos-recado" role="status">{erro}</p>}
+      {erro && <p className="social-erro" role="status">{erro}</p>}
 
       {pesquisando ? (
-        achados.length === 0 ? (
-          <p className="apagado social-nada">Ninguém encontrado com “{texto.trim()}”.</p>
-        ) : (
-          <div className="grupo">
-            {achados.map((p) => (
-              <div key={p.id} className="grupo-linha amigos-linha social-linha">
-                <Link to={`/app/u/${p.arroba}`} className="social-quem">
-                  <FotoPerfil nome={p.nome} url={p.fotoUrl} tamanho={40} />
-                  <span className="grupo-texto">
-                    <strong><NomeComSelo nome={p.nome} verificado={p.verificado} /></strong>
-                    <small>@{p.arroba}</small>
-                  </span>
-                </Link>
-                <button
-                  type="button" className={`botao botao-mini ${p.sigo ? 'botao-contorno' : 'botao-escuro'}`}
-                  onClick={() => alternarSeguir(p)}
-                >
-                  {p.sigo ? 'Seguindo' : 'Seguir'}
-                </button>
-              </div>
-            ))}
-          </div>
-        )
-      ) : (
         <div>
-          <h3 className="grupo-titulo">Quem você segue</h3>
-          {rede === null ? (
-            <div className="grupo"><div className="grupo-linha amigos-carregando" /></div>
-          ) : rede.seguindo.length === 0 ? (
-            <div className="amigos-vazio">
-              <strong>Você ainda não segue ninguém</strong>
-              <span className="apagado">Pesquise pelo @ ou nome pra ver a coleção de perfumes de alguém.</span>
+          <h3 className="grupo-titulo">Resultados</h3>
+          {achados === null ? (
+            <div className="social-lista"><div className="social-pessoa social-carregando" /></div>
+          ) : achados.length === 0 ? (
+            <div className="social-vazio">
+              <strong>Ninguém encontrado</strong>
+              <span>Confira o @ ou tente outro nome.</span>
             </div>
           ) : (
-            <div className="grupo">
-              {rede.seguindo.map((p) => (
-                <Link key={p.id} to={`/app/u/${p.arroba}`} className="grupo-linha amigos-linha">
-                  <FotoPerfil nome={p.nome} url={p.fotoUrl} tamanho={40} />
-                  <span className="grupo-texto">
-                    <strong><NomeComSelo nome={p.nome} verificado={p.verificado} /></strong>
-                    <small>@{p.arroba}</small>
-                  </span>
-                  <span className="amigos-seta" aria-hidden="true"><Seta tamanho={18} /></span>
-                </Link>
+            <ul className="social-lista">
+              {achados.map((p) => (
+                <li key={p.id} className="social-pessoa">
+                  <Link to={`/app/u/${p.arroba}`} className="social-pessoa-quem">
+                    <FotoPerfil nome={p.nome} url={p.fotoUrl} tamanho={46} />
+                    <span className="social-pessoa-texto">
+                      <strong><Nome nome={p.nome} verificado={p.verificado} tamanhoSelo={15} /></strong>
+                      <small>@{p.arroba}</small>
+                    </span>
+                  </Link>
+                  <button
+                    type="button" className={`botao botao-mini ${p.sigo ? 'botao-contorno' : 'botao-escuro'} social-seguir-mini`}
+                    onClick={() => alternarSeguir(p)}
+                  >
+                    {p.sigo ? 'Seguindo' : 'Seguir'}
+                  </button>
+                </li>
               ))}
+            </ul>
+          )}
+        </div>
+      ) : (
+        <div>
+          <h3 className="grupo-titulo">Quem você segue{rede && rede.seguindo.length > 0 ? ` · ${rede.seguindo.length}` : ''}</h3>
+          {rede === null ? (
+            <div className="social-lista"><div className="social-pessoa social-carregando" /></div>
+          ) : rede.seguindo.length === 0 ? (
+            <div className="social-vazio">
+              <span className="social-vazio-icone"><IconeAmigos tamanho={28} /></span>
+              <strong>Você ainda não segue ninguém</strong>
+              <span>Pesquise pelo @ ou nome pra ver os perfumes de alguém.</span>
             </div>
+          ) : (
+            <ul className="social-lista">
+              {rede.seguindo.map((p) => (
+                <li key={p.id}>
+                  <Link to={`/app/u/${p.arroba}`} className="social-pessoa social-pessoa-link">
+                    <span className="social-pessoa-quem">
+                      <FotoPerfil nome={p.nome} url={p.fotoUrl} tamanho={46} />
+                      <span className="social-pessoa-texto">
+                        <strong><Nome nome={p.nome} verificado={p.verificado} tamanhoSelo={15} /></strong>
+                        <small>@{p.arroba}</small>
+                      </span>
+                    </span>
+                    <span className="social-seta" aria-hidden="true"><Seta tamanho={18} /></span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       )}
@@ -195,11 +227,14 @@ function MinhaAba({ cliente }: { cliente: Cliente | null }) {
   )
 }
 
+/* ======================================================= perfil */
+
 function Perfil({ arroba }: { arroba: string }) {
   const navegar = useNavigate()
   const [perfil, setPerfil] = useState<PerfilPessoa | null>(null)
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
+  const [aberto, setAberto] = useState<PerfumeDoPerfil | null>(null)
 
   useEffect(() => {
     setPerfil(null)
@@ -209,95 +244,227 @@ function Perfil({ arroba }: { arroba: string }) {
 
   async function alternar() {
     if (!perfil) return
+    const antes = perfil
     setSalvando(true)
-    const antes = perfil.sigo
-    setPerfil({ ...perfil, sigo: !antes, seguidores: perfil.seguidores + (antes ? -1 : 1) })
+    setPerfil({ ...perfil, sigo: !perfil.sigo, seguidores: perfil.seguidores + (perfil.sigo ? -1 : 1) })
     try {
-      await (antes ? deixarDeSeguir(perfil.id) : seguir(perfil.id))
+      await (antes.sigo ? deixarDeSeguir(antes.id) : seguir(antes.id))
     } catch (e) {
-      setPerfil({ ...perfil })
+      setPerfil(antes)
       setErro(mensagemSocial(e))
     } finally {
       setSalvando(false)
     }
   }
 
+  // Adicionou na coleção pelo cartão: marca "você tem"
+  function ganhou(id: number) {
+    setPerfil((p) => p && { ...p, colecao: p.colecao.map((x) => (x.id === id ? { ...x, euTenho: true } : x)) })
+    setAberto((a) => a && (a.id === id ? { ...a, euTenho: true } : a))
+  }
+
   const voltar = () => (window.history.length > 1 ? navegar(-1) : navegar('/app/seguindo'))
 
   if (erro && !perfil) return (
-    <section className="painel-pagina amigos"><p>{erro}</p><Link to="/app/seguindo" className="link-texto">Voltar</Link></section>
+    <section className="painel-pagina social">
+      <button type="button" className="social-voltar" onClick={voltar}>← Voltar</button>
+      <div className="social-vazio"><strong>{erro}</strong></div>
+    </section>
   )
-  if (!perfil) return <section className="painel-pagina amigos"><p className="apagado">Carregando…</p></section>
+  if (!perfil) return (
+    <section className="painel-pagina social">
+      <div className="social-perfil social-perfil-carregando"><span /><span /><span /></div>
+    </section>
+  )
 
   const primeiro = perfil.nome.split(' ')[0]
   const qtd = perfil.colecao.length
   return (
-    <section className="painel-pagina amigos" aria-labelledby="titulo-perfil">
-      <button type="button" className="amigos-voltar" onClick={voltar}>← Voltar</button>
+    <section className="painel-pagina social" aria-labelledby="titulo-perfil">
+      <button type="button" className="social-voltar" onClick={voltar}>← Voltar</button>
 
       <div className="social-perfil">
-        <FotoPerfil nome={perfil.nome} url={perfil.fotoUrl} tamanho={84} />
-        <div className="social-perfil-texto">
-          <h2 id="titulo-perfil" className="painel-titulo-pagina"><NomeComSelo nome={perfil.nome} verificado={perfil.verificado} /></h2>
-          <span className="apagado">@{perfil.arroba}</span>
-          <span className="social-numeros">
-            <span><strong>{numeroCurto(perfil.seguidores)}</strong> seguidores</span>
-            <span><strong>{numeroCurto(perfil.seguindo)}</strong> seguindo</span>
-            <span><strong>{qtd}</strong> {qtd === 1 ? 'perfume' : 'perfumes'}</span>
-          </span>
+        <FotoPerfil nome={perfil.nome} url={perfil.fotoUrl} tamanho={104} />
+        <h2 id="titulo-perfil" className="social-perfil-nome"><Nome nome={perfil.nome} verificado={perfil.verificado} tamanhoSelo={22} /></h2>
+        <span className="social-perfil-arroba">@{perfil.arroba}</span>
+
+        <div className="social-faixa">
+          <span><strong>{numeroCurto(perfil.seguidores)}</strong>seguidores</span>
+          <span><strong>{numeroCurto(perfil.seguindo)}</strong>seguindo</span>
+          <span><strong>{qtd}</strong>{qtd === 1 ? 'perfume' : 'perfumes'}</span>
         </div>
+
+        {perfil.souEu ? (
+          <Link to="/app/conta" className="botao botao-contorno social-seguir">Editar perfil</Link>
+        ) : (
+          <button
+            type="button" className={`botao ${perfil.sigo ? 'botao-contorno' : 'botao-escuro'} social-seguir`}
+            onClick={alternar} disabled={salvando}
+          >
+            {perfil.sigo ? <><Check tamanho={16} /> Seguindo</> : 'Seguir'}
+          </button>
+        )}
+        {erro && <p className="social-erro" role="status">{erro}</p>}
       </div>
 
-      {!perfil.souEu && (
-        <button
-          type="button" className={`botao ${perfil.sigo ? 'botao-contorno' : 'botao-escuro'} social-seguir`}
-          onClick={alternar} disabled={salvando}
-        >
-          {perfil.sigo ? 'Seguindo' : 'Seguir'}
-        </button>
-      )}
-      {erro && <p className="amigos-recado" role="status">{erro}</p>}
-
-      <h3 className="grupo-titulo">Coleção</h3>
-      {qtd === 0 ? (
-        <div className="amigos-vazio">
-          <strong>Coleção vazia</strong>
-          <span className="apagado">{perfil.souEu ? 'Você ainda não adicionou perfumes.' : `${primeiro} ainda não adicionou perfumes.`}</span>
-        </div>
-      ) : (
-        <ul className="prateleira">
-          {perfil.colecao.map((p) => {
-            const detalhes = [
-              p.familia ? NOME_FAMILIA[p.familia as keyof typeof NOME_FAMILIA] : null,
-              p.intensidade ? NOME_INTENSIDADE[p.intensidade as keyof typeof NOME_INTENSIDADE] : null,
-            ].filter(Boolean).join(' · ')
-            return (
-              <li key={p.id} className="prateleira-item">
-                <div className={`prateleira-frasco fundo-${(p.familia ?? 'nenhuma').toLowerCase()}`}>
-                  <Frasco familia={p.familia} intensidade={p.intensidade} pendente={!p.familia} tamanho={58} />
-                </div>
-                <div className="prateleira-info">
-                  <strong>{p.nome}</strong>
-                  <span className="apagado">{p.marca}</span>
-                  {detalhes && <span className="prateleira-detalhe">{detalhes}</span>}
-                </div>
+      <div>
+        <h3 className="grupo-titulo">Coleção</h3>
+        {qtd === 0 ? (
+          <div className="social-vazio">
+            <strong>Coleção vazia</strong>
+            <span>{perfil.souEu ? 'Você ainda não adicionou perfumes.' : `${primeiro} ainda não adicionou perfumes.`}</span>
+          </div>
+        ) : (
+          <ul className="social-colecao">
+            {perfil.colecao.map((p) => (
+              <li key={p.id}>
+                <button type="button" className="social-perfume" onClick={() => setAberto(p)}>
+                  <span className={`social-perfume-frasco fundo-${(p.familia ?? 'nenhuma').toLowerCase()}`}>
+                    <Frasco familia={p.familia} intensidade={p.intensidade} pendente={!p.familia} tamanho={58} />
+                    {!perfil.souEu && p.euTenho && <span className="social-tenho"><Check tamanho={12} /> Você tem</span>}
+                  </span>
+                  <span className="social-perfume-info">
+                    <strong>{p.nome}</strong>
+                    <small>{p.marca}</small>
+                  </span>
+                </button>
               </li>
-            )
-          })}
-        </ul>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {aberto && (
+        <CartaoPerfume perfume={aberto} meu={perfil.souEu} aoFechar={() => setAberto(null)} aoGanhar={ganhou} />
       )}
     </section>
   )
 }
 
-/** Linha "Seu @" da tela Minha conta: abre um campo pra trocar. */
-export function ArrobaConta({ cliente, aoMudarCliente }: { cliente: Cliente | null; aoMudarCliente: (c: Cliente) => void }) {
-  const [aberto, setAberto] = useState(false)
+/** Tocou num perfume da coleção de alguém: infos, onde comprar e adicionar na minha coleção. */
+function CartaoPerfume({ perfume: p, meu, aoFechar, aoGanhar }: {
+  perfume: PerfumeDoPerfil
+  meu: boolean
+  aoFechar: () => void
+  aoGanhar: (id: number) => void
+}) {
+  const [adicionando, setAdicionando] = useState(false)
+  const [erro, setErro] = useState('')
+  const fechar = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    fechar.current?.focus()
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && aoFechar()
+    const rolagem = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    document.addEventListener('keydown', tecla)
+    return () => {
+      document.removeEventListener('keydown', tecla)
+      document.body.style.overflow = rolagem
+    }
+  }, [aoFechar])
+
+  async function adicionar() {
+    setAdicionando(true)
+    setErro('')
+    try {
+      await adicionarNaColecao(p.id)
+      aoGanhar(p.id)
+    } catch (e) {
+      setErro(mensagemColecao(e))
+    } finally {
+      setAdicionando(false)
+    }
+  }
+
+  const loja = p.loja === 'AMAZON' ? 'Amazon' : 'Mercado Livre'
+  const infos = [
+    p.intensidade ? ['Força', NOME_INTENSIDADE[p.intensidade]] : null,
+    p.clima ? ['Combina com', NOME_CLIMA[p.clima]] : null,
+  ].filter(Boolean) as [string, string][]
+
+  // Portal: fica por cima de tudo, centralizado na tela (fora da página que tem animação)
+  return createPortal(
+    <div className="janela-fundo" onClick={aoFechar}>
+      <section className="janela social-cartao" role="dialog" aria-modal="true" aria-labelledby="titulo-perfume" onClick={(e) => e.stopPropagation()}>
+        <button ref={fechar} type="button" className="janela-fechar social-cartao-fechar" onClick={aoFechar} aria-label="Fechar">
+          <Fechar tamanho={20} />
+        </button>
+        <div className={`social-cartao-frasco fundo-${(p.familia ?? 'nenhuma').toLowerCase()}`}>
+          <Frasco familia={p.familia} intensidade={p.intensidade} pendente={!p.familia} tamanho={96} />
+        </div>
+        <div className="social-cartao-nome">
+          <h2 id="titulo-perfume">{p.nome}</h2>
+          <span>{p.marca}</span>
+        </div>
+
+        {infos.length > 0 ? (
+          <dl className="social-cartao-infos">
+            {infos.map(([rotulo, valor]) => (
+              <div key={rotulo}><dt>{rotulo}</dt><dd>{valor}</dd></div>
+            ))}
+          </dl>
+        ) : (
+          <p className="social-cartao-analise">Esse perfume ainda está em análise pela odri.</p>
+        )}
+
+        <div className="social-cartao-acoes">
+          {p.link && (
+            <a
+              className="botao botao-destaque botao-largo" href={p.link} target="_blank" rel="noopener noreferrer sponsored"
+              onClick={() => registrarEvento('CLIQUE_LOJA', { perfumeId: p.id, detalhe: 'perfil-amigo' })}
+            >
+              Ver no {loja} <Seta tamanho={18} />
+            </a>
+          )}
+          {!meu && (p.euTenho ? (
+            <span className="social-cartao-tenho"><Check tamanho={16} /> Já está na sua coleção</span>
+          ) : (
+            <button type="button" className="botao botao-contorno botao-largo" onClick={adicionar} disabled={adicionando}>
+              {adicionando ? 'Adicionando…' : 'Adicionar à minha coleção'}
+            </button>
+          ))}
+          {erro && <p className="social-erro" role="status">{erro}</p>}
+        </div>
+      </section>
+    </div>,
+    document.body,
+  )
+}
+
+/* ======================================================= Minha conta */
+
+/** Cartão "Perfil" de Minha conta: foto, nome, @ e o campo pra trocar o @. */
+export function PerfilConta({ cliente, aoMudarCliente }: { cliente: Cliente | null; aoMudarCliente: (c: Cliente) => void }) {
+  const [subindo, setSubindo] = useState(false)
+  const [erroFoto, setErroFoto] = useState('')
+  const arquivo = useRef<HTMLInputElement>(null)
   const [valor, setValor] = useState('')
   const [salvando, setSalvando] = useState(false)
   const [recado, setRecado] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null)
 
   useEffect(() => { setValor(cliente?.arroba ?? '') }, [cliente?.arroba])
+
+  async function escolher(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f || !cliente) return
+    if (!f.type.startsWith('image/')) return setErroFoto('Escolha uma imagem.')
+    setSubindo(true)
+    setErroFoto('')
+    try {
+      aoMudarCliente(await trocarFoto(cliente, f))
+    } catch {
+      setErroFoto('Não deu pra trocar a foto agora. Tente de novo.')
+    } finally {
+      setSubindo(false)
+    }
+  }
+
+  async function tirar() {
+    if (!cliente) return
+    try { aoMudarCliente(await tirarFoto(cliente)) } catch { setErroFoto('Não deu pra tirar a foto agora.') }
+  }
 
   async function salvar(e: FormEvent) {
     e.preventDefault()
@@ -309,7 +476,7 @@ export function ArrobaConta({ cliente, aoMudarCliente }: { cliente: Cliente | nu
     setRecado(null)
     try {
       aoMudarCliente(await mudarArroba(novo))
-      setRecado({ tipo: 'ok', texto: '@ salvo.' })
+      setRecado({ tipo: 'ok', texto: 'Pronto, @ trocado.' })
     } catch (erro) {
       setRecado({ tipo: 'erro', texto: mensagemSocial(erro) })
     } finally {
@@ -318,76 +485,53 @@ export function ArrobaConta({ cliente, aoMudarCliente }: { cliente: Cliente | nu
   }
 
   if (!cliente) return null
+  const mudou = valor !== '' && valor !== cliente.arroba
+
   return (
-    <>
-      <button type="button" className="grupo-linha grupo-botao conta-linha-ajuste" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
-        <span className="grupo-texto"><strong>Seu @</strong></span>
-        <span className="grupo-valor">@{cliente.arroba ?? '…'}</span>
-        <span className={`grupo-seta ${aberto ? 'aberta' : ''}`} aria-hidden="true">›</span>
-      </button>
-      {aberto && (
-        <form className="grupo-painel" onSubmit={salvar} noValidate>
-          <label className="campo social-campo-arroba">
-            <span className="so-leitor">Seu @</span>
+    <div className="perfil-conta">
+      <div className="perfil-conta-topo">
+        <button type="button" className="perfil-conta-foto" onClick={() => arquivo.current?.click()} disabled={subindo} aria-label="Trocar foto de perfil">
+          <FotoPerfil nome={cliente.nome} url={cliente.fotoUrl} tamanho={76} />
+          <span className="perfil-conta-camera" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" />
+            </svg>
+          </span>
+        </button>
+        <div className="perfil-conta-quem">
+          <strong><Nome nome={cliente.nome} verificado={!!cliente.verificado} /></strong>
+          <span>@{cliente.arroba ?? '…'}</span>
+          <div className="perfil-conta-acoes">
+            <button type="button" className="botao botao-contorno botao-mini" onClick={() => arquivo.current?.click()} disabled={subindo}>
+              {subindo ? 'Enviando…' : cliente.fotoUrl ? 'Trocar foto' : 'Escolher foto'}
+            </button>
+            {cliente.fotoUrl && !subindo && (
+              <button type="button" className="perfil-conta-tirar" onClick={tirar}>Tirar</button>
+            )}
+          </div>
+        </div>
+        <input ref={arquivo} type="file" accept="image/*" hidden onChange={escolher} />
+      </div>
+      {erroFoto && <p className="perfil-conta-recado erro" role="alert">{erroFoto}</p>}
+
+      <form className="perfil-conta-arroba" onSubmit={salvar} noValidate>
+        <label htmlFor="campo-arroba">Seu @</label>
+        <div className="perfil-conta-linha">
+          <div className="campo-arroba">
             <span aria-hidden="true">@</span>
             <input
-              type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={20} autoFocus
-              value={valor} onChange={(e) => setValor(e.target.value.toLowerCase().replace(/[^a-z0-9._]/g, ''))}
+              id="campo-arroba" type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={20}
+              value={valor} onChange={(e) => { setRecado(null); setValor(e.target.value.toLowerCase().replace(/[^a-z0-9._]/g, '')) }}
             />
-          </label>
-          {recado && <p className={recado.tipo === 'ok' ? 'conta-aviso' : 'conta-erro'} role="status">{recado.texto}</p>}
-          <button type="submit" className="botao botao-escuro botao-campo conta-botao" disabled={salvando || valor === cliente.arroba}>
-            {salvando ? 'Salvando…' : 'Salvar @'}
+          </div>
+          <button type="submit" className="botao botao-escuro botao-campo" disabled={salvando || !mudou}>
+            {salvando ? 'Salvando…' : 'Salvar'}
           </button>
-        </form>
-      )}
-    </>
-  )
-}
-
-/** Linha "Foto de perfil" da tela Minha conta. */
-export function FotoConta({ cliente, aoMudarCliente }: { cliente: Cliente | null; aoMudarCliente: (c: Cliente) => void }) {
-  const [subindo, setSubindo] = useState(false)
-  const [erro, setErro] = useState('')
-  const arquivo = useRef<HTMLInputElement>(null)
-
-  async function escolher(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0]
-    e.target.value = ''
-    if (!f || !cliente) return
-    if (!f.type.startsWith('image/')) return setErro('Escolha uma imagem.')
-    setSubindo(true)
-    setErro('')
-    try {
-      aoMudarCliente(await trocarFoto(cliente, f))
-    } catch {
-      setErro('Não deu pra trocar a foto agora. Tente de novo.')
-    } finally {
-      setSubindo(false)
-    }
-  }
-
-  async function tirar() {
-    if (!cliente) return
-    try { aoMudarCliente(await tirarFoto(cliente)) } catch { setErro('Não deu pra tirar a foto agora.') }
-  }
-
-  if (!cliente) return null
-  return (
-    <div className="grupo-linha conta-linha-simples conta-foto">
-      <FotoPerfil nome={cliente.nome} url={cliente.fotoUrl} tamanho={56} />
-      <span className="grupo-texto">
-        <small>Foto de perfil</small>
-        <strong>{subindo ? 'Enviando…' : cliente.fotoUrl ? 'Aparece no seu perfil' : 'Sem foto'}</strong>
-        {erro && <small role="alert">{erro}</small>}
-      </span>
-      <input ref={arquivo} type="file" accept="image/*" hidden onChange={escolher} />
-      <span className="conta-foto-acoes">
-        {cliente.fotoUrl && !subindo && <button type="button" className="grupo-acao botao-texto" onClick={tirar}>Tirar</button>}
-        <button type="button" className="grupo-acao botao-texto" onClick={() => arquivo.current?.click()} disabled={subindo}>
-          {cliente.fotoUrl ? 'Trocar' : 'Escolher'}
-        </button>
-      </span>
+        </div>
+        <p className={`perfil-conta-recado ${recado?.tipo ?? ''}`} role="status">
+          {recado ? (recado.tipo === 'ok' ? <><Check tamanho={14} /> {recado.texto}</> : recado.texto) : 'É assim que as pessoas te acham na pesquisa.'}
+        </p>
+      </form>
     </div>
   )
 }
