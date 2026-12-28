@@ -1504,14 +1504,79 @@ button.regua-rotulo.toque:active { transform: translateX(-50%) scale(0.94); }
 .admin-grupo .colecao-filtro { padding: 7px 12px; font-size: 13px; }
 .admin-acoes { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
 .admin > .campo { align-self: stretch; }
-.admin-numeros { display: flex; flex-direction: column; gap: 10px; }
-.admin-caixas { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-@media (min-width: 720px) { .admin-caixas { grid-template-columns: repeat(3, 1fr); } }
+.admin.painel-pagina { max-width: none; width: 100%; align-items: stretch; }
+.admin > .admin-lista, .admin > .campo, .admin > .admin-dar-plus { width: 100%; max-width: 640px; }
+.admin-numeros { display: flex; flex-direction: column; gap: 12px; margin-bottom: 10px; }
+.admin-caixas { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 960px) {
+  .admin-principais { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .admin-outros { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
 .admin-caixa { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: 18px; background: var(--superficie); border: 1px solid var(--borda); min-width: 0; }
-.admin-caixa strong { font-size: 30px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+.admin-caixa-nome { font-size: 14px; font-weight: 700; color: var(--texto-2); }
+.admin-caixa strong { font-size: 32px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+.admin-comparacao { font-size: 13px; font-weight: 700; color: var(--texto); }
 .admin-caixa .apagado { font-size: 13px; }
-.admin-ranking { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; counter-reset: pos; }
-.admin-ranking li { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
+.admin-outros .admin-caixa { padding: 14px; }
+.admin-outros .admin-caixa-nome { font-size: 13px; }
+.admin-outros .admin-caixa strong { font-size: 23px; margin-top: auto; }
+
+/* Admin: gráficos (cores testadas pra daltonismo nos 2 temas; não trocar a ordem) */
+:root { --graf-1: #C07C1E; --graf-2: #2A6FB5; --graf-3: #1E9A6A; --graf-4: #7A5BB5; --graf-5: #B4476A; --graf-outras: #8A9199; }
+:root[data-tema='escuro'] { --graf-1: #C98428; --graf-2: #3F86CB; --graf-3: #2FA877; --graf-4: #8E72C9; --graf-5: #C9587C; --graf-outras: #7C848C; }
+.graf-grade-cartoes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 860px) {
+  .graf-grade-cartoes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .graf-largo { grid-column: 1 / -1; }
+}
+.graf-cartao { min-width: 0; }
+.graf-cartao h3 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+.graf-caixa { position: relative; width: 100%; min-width: 0; }
+.graf-caixa svg { display: block; max-width: 100%; touch-action: pan-y; border-radius: 8px; }
+.graf-texto { font-size: 12px; fill: var(--apagado); font-variant-numeric: tabular-nums; }
+.graf-valor { font-size: 13px; font-weight: 800; fill: var(--texto); }
+.graf-grade { stroke: var(--borda); stroke-width: 1; }
+.graf-mira { stroke: var(--apagado); stroke-width: 1; }
+.graf-linha { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.graf-ponto { stroke: var(--superficie); stroke-width: 2; }
+.graf-coluna, .graf-fatia, .graf-pizza-legenda li { transition: opacity 0.15s; }
+[data-apagada='true'] { opacity: 0.4; }
+.graf-dica {
+  position: absolute; top: 0; pointer-events: none; white-space: nowrap;
+  padding: 8px 12px; border-radius: 12px; background: var(--tinta); color: var(--tinta-texto); font-size: 13px;
+}
+.graf-dica > span { font-size: 12px; color: var(--tinta-apagado); }
+.graf-dica p { display: flex; align-items: center; gap: 6px; }
+.graf-dica i { width: 12px; height: 3px; border-radius: 2px; }
+.graf-legenda { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--texto-2); }
+.graf-legenda li { display: flex; align-items: center; gap: 7px; }
+.graf-legenda i { width: 16px; height: 3px; border-radius: 2px; }
+.graf-pizza { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 18px 26px; margin: auto 0; }
+.graf-pizza svg { width: 190px; height: 190px; flex: none; }
+.graf-fatia { fill: none; stroke-width: 28; }
+.graf-meio { font-size: 28px; font-weight: 800; letter-spacing: -0.03em; fill: var(--texto); }
+.graf-pizza-legenda { list-style: none; padding: 0; flex: 1 1 210px; display: flex; flex-direction: column; gap: 9px; font-size: 14px; }
+.graf-pizza-legenda li { display: flex; align-items: baseline; gap: 9px; }
+.graf-pizza-legenda i { width: 11px; height: 11px; border-radius: 3px; flex: none; }
+.graf-pizza-legenda span { flex: 1; min-width: 0; }
+.graf-pizza-legenda small { min-width: 38px; text-align: right; font-size: 13px; color: var(--apagado); }
+.graf-barras { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.graf-barra-nome { display: block; font-size: 14px; line-height: 1.3; }
+.graf-barra-linha { display: flex; align-items: center; gap: 8px; }
+.graf-barra-linha i { height: 12px; min-width: 4px; border-radius: 0 4px 4px 0; background: var(--graf-3); }
+.graf-barra-linha b { font-size: 14px; }
+.graf-tabela { max-height: 430px; overflow: auto; border-radius: 10px; }
+.graf-tabela table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.graf-tabela th, .graf-tabela td { padding: 9px 6px; text-align: right; border-bottom: 1px solid var(--borda); font-weight: 500; }
+.graf-tabela th:first-child { text-align: left; }
+.graf-tabela thead th { position: sticky; top: 0; background: var(--superficie); font-size: 12px; line-height: 1.2; font-weight: 700; color: var(--apagado); vertical-align: bottom; }
+.graf-tabela tbody th { font-weight: 700; }
+@media (max-width: 400px) {
+  .graf-tabela table { font-size: 13px; }
+  .graf-tabela th, .graf-tabela td { padding: 9px 3px; }
+  .graf-tabela thead th { font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) { .graf-coluna, .graf-fatia, .graf-pizza-legenda li { transition: none; } }
 .admin-exportar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
 
 /* Adesivo do dia (Hoje): abas Story pronto / Na minha foto, prévia grande e 1 botão */
