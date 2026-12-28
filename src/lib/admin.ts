@@ -58,6 +58,16 @@ export type Numeros = {
   viramSugestaoSemana?: number
 }
 
+/** GET /admin/graficos (GraficosDTO): últimos 30 dias contando hoje, um item por dia, do mais antigo pro mais novo. */
+export type DiaGrafico = { dia: string; visitas: number; cadastros: number; cliques: number; viram: number }
+export type Graficos = {
+  dias: DiaGrafico[]
+  origens: { origem: string; visitas: number }[]
+  maisClicados: { nome: string; marca: string; cliques: number }[]
+}
+
+export const buscarGraficos = () => api<Graficos>('/admin/graficos')
+
 export const buscarNumeros = () => api<Numeros>('/admin/numeros')
 
 /** Admin > Dar Plus (ClienteAdminDTO). */

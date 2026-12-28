@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  buscarNumeros, ehAdmin, listarCatalogoAdmin, listarSugestoes, Numeros, PerfumeAdmin, recusarPerfume, SugestaoAdmin,
+  buscarGraficos, buscarNumeros, ehAdmin, Graficos, listarCatalogoAdmin, listarSugestoes, Numeros, PerfumeAdmin, recusarPerfume, SugestaoAdmin,
   textoPendentes,
 } from '../lib/admin'
 import { NOME_FAIXA, NOME_GENERO } from '../lib/loja'
 import { NOME_FAMILIA, NOME_INTENSIDADE } from '../lib/painel'
 import Frasco from './Frasco'
 import AdminDarPlus from './AdminDarPlus'
+import AdminGraficos, { compararSemana } from './AdminGraficos'
 
 type Aba = 'cadastros' | 'catalogo' | 'plus'
 
@@ -137,52 +138,64 @@ function baixarTexto(lista: SugestaoAdmin[]) {
   setTimeout(() => URL.revokeObjectURL(url), 5000)
 }
 
-/** Cadastros, assinantes, adesivos baixados e cliques na Loja. */
+/** Topo do Admin: 4 cartões principais, os gráficos dos últimos 30 dias e os outros números. */
 function PainelNumeros() {
   const [n, setN] = useState<Numeros | null>(null)
+  const [g, setG] = useState<Graficos | null>(null)
   const [erro, setErro] = useState(false)
-  useEffect(() => { buscarNumeros().then(setN).catch(() => setErro(true)) }, [])
+  const [erroGraficos, setErroGraficos] = useState(false)
+  useEffect(() => {
+    buscarNumeros().then(setN).catch(() => setErro(true))
+    buscarGraficos().then(setG).catch(() => setErroGraficos(true))
+  }, [])
 
   if (erro) return <p className="painel-dica">Não deu para carregar os números agora.</p>
   if (!n) return <p className="painel-dica">Carregando números…</p>
 
-  // Até 6 origens: com as etiquetas UTM (instagram-bio, instagram-story...) aparecem mais tipos
-  const origens = (n.origensSemana ?? []).slice(0, 6).map((o) => `${o.origem} ${o.visitas}`).join(' · ')
-  const caixas: [string, number, string][] = [
-    ['Visitas no site (7 dias)', n.visitasSemana ?? 0, `${n.visitasHoje ?? 0} hoje${origens ? ' · ' + origens : ''}`],
+  // Com os gráficos dá pra comparar com os 7 dias de antes; sem eles, mostra o número simples
+  const visitas = g && compararSemana(g.dias, 'visitas')
+  const cadastros = g && compararSemana(g.dias, 'cadastros')
+  const cliques = g && compararSemana(g.dias, 'cliques')
+  const principais: [string, number, string, string][] = [
+    ['Visitas em 7 dias', visitas?.valor ?? n.visitasSemana ?? 0, visitas?.texto ?? '', `${n.visitasHoje ?? 0} hoje`],
+    ['Cadastros em 7 dias', cadastros?.valor ?? n.cadastrosSemana, cadastros?.texto ?? '', `${n.cadastrosHoje} hoje · ${n.cadastrosTotal.toLocaleString('pt-BR')} no total`],
+    ['Cliques na Loja em 7 dias', cliques?.valor ?? n.cliquesLojaSemana, cliques?.texto ?? '', `${n.cliquesLojaTotal.toLocaleString('pt-BR')} no total`],
+    ['Plus valendo', n.assinantes, '', `${n.testesPlus ?? 0} testes começados · ${n.presentesPlus ?? 0} presentes`],
+  ]
+  const outros: [string, number, string][] = [
     ['Viram a sugestão (7 dias)', n.viramSugestaoSemana ?? 0, `${n.viramSugestaoHoje ?? 0} pessoas hoje`],
-    ['Cadastros', n.cadastrosTotal, `+${n.cadastrosSemana} na semana · ${n.cadastrosHoje} hoje`],
-    ['Plus valendo', n.assinantes, `${n.testesPlus ?? 0} testes começados · ${n.presentesPlus ?? 0} presentes`],
-    ['Abriram o Plus', n.plusAbriuTotal ?? 0, `+${n.plusAbriuSemana ?? 0} na semana · ${n.ocasioesSemana ?? 0} ocasiões`],
+    ['Abriram o Plus', n.plusAbriuTotal ?? 0, `+${n.plusAbriuSemana ?? 0} na semana`],
+    ['Ocasiões (7 dias)', n.ocasioesSemana ?? 0, 'usadas na semana'],
     ['Adesivo do dia', n.adesivoDiaTotal, `+${n.adesivoDiaSemana} na semana`],
     ['Adesivo da coleção', n.adesivoColecaoTotal, `+${n.adesivoColecaoSemana} na semana`],
-    ['Cliques na Loja', n.cliquesLojaTotal, `+${n.cliquesLojaSemana} na semana`],
     ['Perfumes na Loja', n.naLoja, `${n.pendentes} pendente${n.pendentes === 1 ? '' : 's'}`],
   ]
   return (
     <div className="admin-numeros">
-      <ul className="admin-caixas">
-        {caixas.map(([rotulo, valor, sub]) => (
+      <ul className="admin-caixas admin-principais">
+        {principais.map(([rotulo, valor, comparacao, sub]) => (
           <li key={rotulo} className="admin-caixa">
-            <span className="painel-rotulo">{rotulo}</span>
-            <strong className="numero">{valor.toLocaleString('pt-BR')}</strong>
+            <span className="admin-caixa-nome">{rotulo}</span>
+            <strong>{valor.toLocaleString('pt-BR')}</strong>
+            {comparacao && <span className="admin-comparacao">{comparacao}</span>}
             <span className="apagado">{sub}</span>
           </li>
         ))}
       </ul>
-      {n.maisClicados.length > 0 && (
-        <div className="painel-bloco">
-          <span className="painel-rotulo">Mais clicados na Loja (30 dias)</span>
-          <ol className="admin-ranking">
-            {n.maisClicados.map((p) => (
-              <li key={p.nome + p.marca}>
-                <span><strong>{p.nome}</strong> <span className="apagado">{p.marca}</span></span>
-                <span className="numero">{p.cliques}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
+
+      {g ? <AdminGraficos dados={g} /> : (
+        <p className="painel-dica">{erroGraficos ? 'Não deu para carregar os gráficos agora.' : 'Carregando gráficos…'}</p>
       )}
+
+      <ul className="admin-caixas admin-outros" aria-label="Outros números">
+        {outros.map(([rotulo, valor, sub]) => (
+          <li key={rotulo} className="admin-caixa">
+            <span className="admin-caixa-nome">{rotulo}</span>
+            <strong>{valor.toLocaleString('pt-BR')}</strong>
+            <span className="apagado">{sub}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
