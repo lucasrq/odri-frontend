@@ -1255,8 +1255,20 @@ const MOTIVO_TEMPO: Record<string, string> = {
   CALOR: 'aguenta o calor', FRIO: 'esquenta o frio', AMENO: 'vai bem agora', DESCONHECIDO: 'vai bem agora',
 }
 
+/** Como a odri descreve a intensidade na frase do destaque. */
+const JEITO: Record<string, string> = { LEVE: 'leve', MEDIA: 'equilibrado', FORTE: 'marcante' }
+
+/** Por que esse é a escolha da odri: "Tá 31 °C aí. Esse é leve e aguenta o calor." */
+function motivoDaEscolha(o: Oferta, tempo: string, temperatura: number | null) {
+  const clima = temperatura !== null ? `Tá ${Math.round(temperatura)} °C aí. ` : ''
+  // Só promete "aguenta o calor" / "esquenta o frio" pra quem combina de verdade com o clima de agora
+  const motivo = o.combina ? MOTIVO_TEMPO[tempo] ?? 'vai bem agora' : 'vai bem agora'
+  return `${clima}Esse é ${JEITO[o.intensidade] ?? 'gostoso'} e ${motivo}.`
+}
+
 /**
- * Topo da Loja: até 3 perfumes que a pessoa não tem e que combinam com o clima de agora
+ * Topo da Loja: 1 perfume em destaque (a escolha da odri, com o motivo, o preço e o botão)
+ * e até 2 opções menores. São perfumes que a pessoa não tem e que combinam com o clima de agora
  * (GET /loja, barato → médio → caro). Some se não houver nada.
  */
 function CombinaHoje({ sugestao }: { sugestao: Sugestao }) {
@@ -1277,6 +1289,9 @@ function CombinaHoje({ sugestao }: { sugestao: Sugestao }) {
     NOME_PERIODO[periodo].toLowerCase(),
     local,
   ].filter(Boolean).join(' · ')
+  // Destaque: o primeiro que combina com o clima (a lista vem do mais barato pro mais caro)
+  const escolha = ofertas.find((o) => o.combina) ?? ofertas[0]
+  const outras = ofertas.filter((o) => o.id !== escolha.id)
 
   return (
     <section className="combina-hoje" aria-labelledby="titulo-combina">
@@ -1284,24 +1299,49 @@ function CombinaHoje({ sugestao }: { sugestao: Sugestao }) {
         <h3 id="titulo-combina">Combina com {ESTE_PERIODO[periodo]}</h3>
         <span>{agora}</span>
       </div>
-      <p className="combina-sub">Você ainda não tem. A odri escolheu pelo clima.</p>
-      <ul className="combina-trilho">
-        {ofertas.map((o) => (
-          <li key={o.id}>
-            <a
-              className={`combina-card fundo-${o.familia.toLowerCase()}`}
-              href={o.link} target="_blank" rel="noopener noreferrer sponsored"
-              onClick={() => registrarEvento('CLIQUE_LOJA', { perfumeId: o.id, detalhe: 'combina-hoje' })}
-              aria-label={`${o.nome}, ${o.marca}, ${NOME_FAIXA[o.faixa].preco}. Ver no Mercado Livre`}
-            >
-              <Frasco familia={o.familia} intensidade={o.intensidade} tamanho={44} />
-              <strong>{o.nome}</strong>
-              <small>{MOTIVO_TEMPO[tempo]}</small>
-              <span className="combina-preco">{NOME_FAIXA[o.faixa].preco}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
+
+      <div className={`combina-destaque fundo-${escolha.familia.toLowerCase()}`}>
+        <div className="combina-palco">
+          <span className="combina-selo">A escolha da odri</span>
+          <Frasco familia={escolha.familia} intensidade={escolha.intensidade} tamanho={92} />
+        </div>
+        <div className="combina-info">
+          <h4 className="combina-nome">{escolha.nome}</h4>
+          <p className="combina-marca">{escolha.marca}</p>
+          <p className="combina-motivo">{motivoDaEscolha(escolha, tempo, temperatura)}</p>
+          <p className="combina-preco"><span>Faixa de preço</span><strong>{NOME_FAIXA[escolha.faixa].preco}</strong></p>
+          <a
+            className="botao botao-destaque combina-botao"
+            href={escolha.link} target="_blank" rel="noopener noreferrer sponsored"
+            onClick={() => registrarEvento('CLIQUE_LOJA', { perfumeId: escolha.id, detalhe: 'combina-destaque' })}
+            aria-label={`Ver ${escolha.nome} ${escolha.loja ? NOME_LOJA[escolha.loja] : 'na loja'}`}
+          >
+            Ver {escolha.loja ? NOME_LOJA[escolha.loja] : 'na loja'} <Seta tamanho={18} />
+          </a>
+          <p className="combina-parceiro">Link de parceiro</p>
+        </div>
+      </div>
+
+      {outras.length > 0 && (
+        <>
+          <p className="combina-outras">Outras opções pra agora</p>
+          <ul className="combina-lista">
+            {outras.map((o) => (
+              <li key={o.id}>
+                <a
+                  className={`combina-mini fundo-${o.familia.toLowerCase()}`}
+                  href={o.link} target="_blank" rel="noopener noreferrer sponsored"
+                  onClick={() => registrarEvento('CLIQUE_LOJA', { perfumeId: o.id, detalhe: 'combina-hoje' })}
+                  aria-label={`${o.nome}, ${o.marca}, ${NOME_FAIXA[o.faixa].preco}. Ver ${o.loja ? NOME_LOJA[o.loja] : 'na loja'}`}
+                >
+                  <Frasco familia={o.familia} intensidade={o.intensidade} tamanho={30} />
+                  <span><strong>{o.nome}</strong><small>{NOME_FAIXA[o.faixa].preco}</small></span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   )
 }
