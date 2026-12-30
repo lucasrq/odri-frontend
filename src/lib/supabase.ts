@@ -9,6 +9,13 @@ if (!url || !chave) {
   throw new Error('Faltam VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY no .env.local')
 }
 
+// O que veio no link do e-mail. Lido aqui, antes do createClient, porque o Supabase limpa o endereço depois de ler.
+const doLink = new URLSearchParams(window.location.hash.slice(1))
+export const linkDoEmail = {
+  novaSenha: doLink.get('type') === 'recovery',
+  comErro: doLink.has('error_code') || doLink.has('error'), // link vencido ou já usado
+}
+
 // Conexão única com o Supabase (login, sessão e token) usada no app todo.
 export const supabase = createClient(url, chave, {
   auth: {

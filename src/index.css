@@ -717,6 +717,7 @@ button.regua-rotulo.toque:active { transform: translateX(-50%) scale(0.94); }
 .novo-perfume { display: flex; flex-direction: column; gap: 14px; }
 
 .conta-cartao .botao[disabled] { opacity: 0.6; cursor: wait; }
+.conta-esqueci { align-self: flex-end; padding: 6px 0; font-size: 15px; font-weight: 700; color: var(--texto); }
 .conta-rodape { text-align: center; font-size: 15px; color: var(--apagado); }
 .conta-dica { font-size: 15px; color: var(--apagado); }
 
