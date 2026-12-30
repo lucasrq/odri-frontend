@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import CelularDemo, { type CidadeExemplo } from '../components/CelularDemo'
-import { Cadeado, Check, IconeApp, Logo, Mais, Seta } from '../components/Icones'
+import { Cadeado, Check, Logo, Mais, Seta } from '../components/Icones'
 import Frasco from '../components/Frasco'
 import ReguaDia from '../components/ReguaDia'
 import Topo from '../components/Topo'
@@ -286,7 +286,7 @@ export default function Inicio() {
         {/* Chamada final */}
         <section className="container secao">
           <div className="chamada-final revela">
-            <IconeApp tamanho={64} />
+            <Logo largura={120} />
             <h2>Amanhã de manhã, você <span className="serif destaque">já sabe.</span></h2>
             <p>Crie sua conta, adicione os perfumes que você tem e veja a sugestão de hoje.</p>
             {logado

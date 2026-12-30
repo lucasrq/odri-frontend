@@ -1,4 +1,4 @@
-/** Logo, ícone do app e ícones de traço usados no site (sem emoji). */
+/** Logo e ícones de traço usados no site (sem emoji). */
 
 interface Props {
   tamanho?: number
@@ -22,16 +22,6 @@ export function Logo({ largura = 76 }: { largura?: number }) {
         <line x1="200" y1="35" x2="200" y2="95" />
       </g>
       <circle cx="200" cy="18" r="8" className="ponto-destaque" />
-    </svg>
-  )
-}
-
-export function IconeApp({ tamanho = 64 }: Props) {
-  return (
-    <svg width={tamanho} height={tamanho} viewBox="0 0 512 512" aria-hidden="true" className="icone-app">
-      <rect width="512" height="512" rx="112" className="icone-app-fundo" />
-      <circle cx="246" cy="290" r="110" fill="none" strokeWidth="52" className="icone-app-anel" />
-      <circle cx="380" cy="140" r="34" className="ponto-destaque" />
     </svg>
   )
 }
