@@ -3,8 +3,7 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { Logo, Seta } from '../components/Icones'
 import { Preferencia, PREFERENCIAS } from '../lib/cadastro'
-
-const SENHA_MINIMA = 8
+import { SENHA_MINIMA } from '../lib/senha'
 
 /**
  * Tela "Criar conta".

@@ -6,6 +6,7 @@ import { ErroApi } from '../lib/api'
 import {
   apagarConta, Cliente, garantirCadastro, jaComecou, marcarComecou, mudarEmailDiario, mudarNome, mudarPreferencia, Preferencia, PREFERENCIAS,
 } from '../lib/cadastro'
+import { erroSenha, SENHA_MINIMA } from '../lib/senha'
 import { ItemColecao, listarColecao, mensagemColecao, tirarDaColecao } from '../lib/colecao'
 import {
   buscarSugestao, corDaTemperatura, dicaMaisTarde, ItemAnalise, NOME_FAMILIA, NOME_INTENSIDADE,
@@ -1457,7 +1458,6 @@ function IconeOrdem({ invertido }: { invertido: boolean }) {
 /* ---------- Minha conta ---------- */
 
 type Recado = { tipo: 'ok' | 'erro'; texto: string } | null
-const SENHA_MINIMA = 8
 
 function Conta({ cliente, aoMudarCliente, aoVerPlus }: {
   cliente: Cliente | null
@@ -2006,20 +2006,6 @@ function LinhaAjuste({ titulo, valor, aberto, aoTocar, perigo = false }: {
       <span className={`grupo-seta ${aberto ? 'aberta' : ''}`} aria-hidden="true">›</span>
     </button>
   )
-}
-
-/** Mensagens do Supabase vêm em inglês: aqui viram português. */
-function erroSenha(msg: string) {
-  const m = msg.toLowerCase()
-  if (m.includes('different from the old')) return 'A senha nova precisa ser diferente da atual.'
-  if (m.includes('reauthentication') || m.includes('nonce')) {
-    return 'Por segurança, saia e entre de novo antes de trocar a senha.'
-  }
-  if (m.includes('rate limit') || m.includes('security purposes')) {
-    return 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.'
-  }
-  if (m.includes('password')) return 'Essa senha é fraca. Use letras e números.'
-  return 'Não deu para trocar a senha agora. Tente de novo em instantes.'
 }
 
 function Aviso({ titulo, texto, children }: { titulo: string; texto: string; children: ReactNode }) {

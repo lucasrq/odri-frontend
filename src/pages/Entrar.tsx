@@ -132,6 +132,8 @@ export default function Entrar() {
           </div>
         </label>
 
+        <Link to="/esqueci-senha" state={{ email: email.trim() }} className="conta-esqueci">Esqueci minha senha</Link>
+
         {aviso && (
           <p className="conta-aviso" role="status">
             {aviso}
