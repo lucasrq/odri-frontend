@@ -18,13 +18,16 @@ export function comecarTestePlus() {
   return api<Cliente>('/clientes/eu/teste-plus', { method: 'POST' })
 }
 
-/** Assinatura do Plus no Mercado Pago (GET /pagamentos/assinatura). */
+/** Assinatura do Plus (GET /pagamentos/assinatura). origem GOOGLE = feita no app: só dá pra cancelar no Google Play. */
 export type Assinatura = {
   status: 'NENHUMA' | 'PENDENTE' | 'ATIVA' | 'PAUSADA' | 'CANCELADA'
   periodicidade: 'MENSAL' | 'ANUAL' | null
   valor: number | null
   proximaCobranca: string | null
+  origem?: 'MERCADO_PAGO' | 'GOOGLE' | null
 }
+
+export const GERENCIAR_GOOGLE = 'https://play.google.com/store/account/subscriptions?sku=odri_plus&package=app.odri.android'
 
 export const minhaAssinatura = () => api<Assinatura>('/pagamentos/assinatura')
 
