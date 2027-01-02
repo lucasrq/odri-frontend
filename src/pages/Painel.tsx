@@ -32,7 +32,7 @@ import { ehAdmin } from '../lib/admin'
 import { registrarEvento, registrarViuSugestao } from '../lib/eventos'
 import { Cadeado, Check, Chuva, Fechar, Instagram, Logo, Lua, Mais, Seta, Sol } from '../components/Icones'
 import {
-  Assinatura, assinarPlus, cancelarAssinatura, comecarTestePlus, diaMes, diasAte, escolherOcasiao, listarOcasioes,
+  Assinatura, assinarPlus, cancelarAssinatura, comecarTestePlus, diaMes, diasAte, escolherOcasiao, GERENCIAR_GOOGLE, listarOcasioes,
   minhaAssinatura, Ocasiao,
 } from '../lib/plus'
 
@@ -1650,7 +1650,10 @@ function Conta({ cliente, aoMudarCliente, aoVerPlus }: {
                   <small>Próxima cobrança em {diaMes(assinatura.proximaCobranca)}</small>
                 )}
               </span>
-              {assinatura.status === 'ATIVA' && !confirmarCancelar && (
+              {assinatura.status === 'ATIVA' && assinatura.origem === 'GOOGLE' && (
+                <a className="grupo-acao" href={GERENCIAR_GOOGLE} target="_blank" rel="noreferrer">Cancelar no Google Play</a>
+              )}
+              {assinatura.status === 'ATIVA' && assinatura.origem !== 'GOOGLE' && !confirmarCancelar && (
                 <button type="button" className="grupo-acao botao-texto" onClick={() => setConfirmarCancelar(true)}>Cancelar</button>
               )}
             </div>

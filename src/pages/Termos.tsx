@@ -17,7 +17,7 @@ export default function Termos() {
 
       <main className="container container-estreito privacidade">
         <h1>Termos de Uso</h1>
-        <p className="privacidade-data">Última atualização: 17 de dezembro de 2026.</p>
+        <p className="privacidade-data">Última atualização: 1º de janeiro de 2027.</p>
 
         <h2>O que é a odri</h2>
         <p>
@@ -41,10 +41,11 @@ export default function Termos() {
           <li><b>O que tem:</b> sugestão pela ocasião (Trabalho, Encontro, Festa e outras), coleção sem limite e tudo do grátis.</li>
           <li><b>Preço:</b> R$ 9,90 por mês ou R$ 59,90 por ano. O preço aparece antes de você pagar.</li>
           <li><b>Teste grátis:</b> 3 dias, uma vez por conta, sem cartão. Ele é opcional: se preferir, dá pra assinar direto, e aí a cobrança acontece na hora.</li>
-          <li><b>Pagamento:</b> pelo Mercado Pago, no cartão (assinatura que renova sozinha) ou no <b>Pix</b> (1 mês ou 1 ano, sem renovação automática). A odri não vê nem guarda os dados do seu cartão.</li>
+          <li><b>Pagamento no site:</b> pelo Mercado Pago, no cartão (assinatura que renova sozinha) ou no <b>Pix</b> (1 mês ou 1 ano, sem renovação automática). A odri não vê nem guarda os dados do seu cartão.</li>
+          <li><b>No aplicativo Android:</b> a assinatura é pelo Google Play. O preço aparece na tela, ela renova sozinha e você cancela no próprio Google Play.</li>
           <li><b>Pix:</b> vale 30 dias (mensal) ou 365 dias (anual) a partir do pagamento, somando com o Plus que você já tiver. Perto de acabar, mandamos um e-mail pra renovar. Se não renovar, volta pro grátis.</li>
           <li><b>Renovação automática:</b> a assinatura renova sozinha no fim de cada período (mês ou ano) até você cancelar.</li>
-          <li><b>Cancelar:</b> quando quiser, na Conta, em “Cancelar assinatura”. Sem multa. O Plus continua até o fim do período que você já pagou e depois volta pro grátis.</li>
+          <li><b>Cancelar:</b> quando quiser, na Conta, em “Cancelar assinatura” (ou no Google Play, se você assinou pelo aplicativo). Sem multa. O Plus continua até o fim do período que você já pagou e depois volta pro grátis.</li>
           <li><b>Se o cartão recusar:</b> o Mercado Pago tenta de novo por alguns dias. Se não der certo, a assinatura é cancelada e a conta volta pro grátis.</li>
           <li><b>Se mudarmos o preço:</b> avisamos com pelo menos 30 dias de antes. Você pode cancelar antes de valer.</li>
         </ul>
@@ -53,7 +54,7 @@ export default function Termos() {
         <p>
           Pelo Código de Defesa do Consumidor (art. 49), você pode desistir em até 7 dias depois da primeira cobrança
           e receber <b>todo o valor de volta</b>. É só escrever pra <a href="mailto:odri.app@gmail.com">odri.app@gmail.com</a> com o
-          e-mail da sua conta. Devolvemos pelo Mercado Pago, no mesmo cartão.
+          e-mail da sua conta. Devolvemos pelo mesmo meio que você usou pra pagar.
         </p>
 
         <h2>Coleção quando o Plus acaba</h2>

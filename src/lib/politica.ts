@@ -51,7 +51,8 @@ export const POLITICA: Secao[] = [
         '**Render e Vercel:** hospedam o servidor e o site.',
         '**Brevo:** envia os e-mails.',
         '**MET Norway:** recebe só a posição aproximada, sem nome nem e-mail, e devolve a previsão do tempo.',
-        '**Mercado Pago:** processa o pagamento do Plus, no cartão ou no Pix. Os dados do cartão ficam só com eles. Nós guardamos o plano, o identificador, a situação da cobrança e até quando o Plus vale.',
+        '**Mercado Pago:** processa o pagamento do Plus feito no site, no cartão ou no Pix. Os dados do cartão ficam só com eles. Nós guardamos o plano, o identificador, a situação da cobrança e até quando o Plus vale.',
+        '**Google Play:** processa o pagamento do Plus assinado dentro do aplicativo. Os dados do cartão ficam só com o Google. Nós guardamos o recibo da compra e até quando o Plus vale.',
         '**Mercado Livre e Amazon:** quando você abre uma oferta, passa a navegar na loja, com as regras dela. A odri pode ganhar uma comissão, sem custo extra pra você.',
       ],
       'Esses serviços podem receber dados técnicos, como endereço IP e horário do acesso, e podem processar dados fora do Brasil. Também podemos fornecer dados a autoridades quando a lei ou uma ordem válida obrigar.',
@@ -69,7 +70,7 @@ export const POLITICA: Secao[] = [
       '**Pelo aplicativo ou pelo site:** abra a **Conta**, toque em **Apagar minha conta** (no site, **Apagar conta**) e confirme. É na hora e não tem volta. Apaga o cadastro, a coleção, a cidade, as preferências e quem você segue.',
       `**Sem acesso à conta:** escreva pra ${EMAIL} com o assunto “Excluir minha conta da odri” e diga o e-mail cadastrado. Podemos pedir uma confirmação de que a conta é sua.`,
       '**Foto de perfil:** remova a foto na Conta antes de apagar a conta. Se já apagou, peça a remoção por e-mail.',
-      '**Assinatura do Plus:** se ela renova sozinha, cancele antes, em Cancelar assinatura. Desinstalar o aplicativo não apaga a conta nem cancela a cobrança.',
+      '**Assinatura do Plus:** se ela renova sozinha, cancele antes. Quem assinou no site cancela na Conta; quem assinou no aplicativo cancela no Google Play. Apagar a conta ou desinstalar o aplicativo não cancela a cobrança do Google Play.',
     ],
   },
   {
